@@ -79,6 +79,8 @@ def main() -> None:
         adapter, pairs, name=f"ke4c_{args.dataset}_n{args.n_slots}",
         config=CompileConfig(gate_site="dual_bank", grid_size=grid, top_k_sub=min(12, grid), verbose=True),
     )
+    arm_a_st = ROOT / "results" / f"ke4c_{args.dataset}_n{args.n_slots}_armA.safetensors"
+    deck.save(arm_a_st)
     with deck.attach(adapter):
         pre_ke = eval_factual_probes(adapter, pairs, eval_n=eval_n, deck=deck)
         pre_wt = eval_wikitext2_ppl(adapter, deck, max_tokens=args.wt_tokens, text=wt_text, return_details=True)
@@ -101,9 +103,10 @@ def main() -> None:
         )
         para_cache.parent.mkdir(parents=True, exist_ok=True)
         para_cache.write_text(json.dumps({str(k): v for k, v in para_map.items()}, indent=2), encoding="utf-8")
+    ckpt_dir = str(ROOT / "results" / f"ckpt_{args.dataset}_n{args.n_slots}")
     ref_meta = refine_values_live_hook_batched(
         adapter, deck, pairs, para_map,
-        steps=args.steps, batch_size=args.batch_size, verbose=True,
+        steps=args.steps, batch_size=args.batch_size, checkpoint_dir=ckpt_dir, verbose=True,
     )
 
     with deck.attach(adapter):

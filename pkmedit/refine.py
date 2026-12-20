@@ -686,6 +686,7 @@ def refine_values_live_hook(
     lr: float = 0.025,
     prox_lambda: float = 0.25,
     max_prompts_per_fact: int = 3,
+    checkpoint_dir: Optional[str] = None,
     verbose: bool = True,
 ) -> Dict[str, Any]:
     """Arm C (Stage 2 Live-Hook Proximal U_delta Refinement): Zero train/inference mismatch!
@@ -883,6 +884,7 @@ def refine_values_live_hook_batched(
     lr: float = 0.025,
     prox_lambda: float = 0.25,
     max_prompts_per_fact: int = 3,
+    checkpoint_dir: Optional[str] = None,
     verbose: bool = True,
 ) -> Dict[str, Any]:
     """Batched Arm C (`KE-4c`): 8x-20x faster live-hook proximal `U_delta` refinement for `N = 100..1000`.
@@ -954,9 +956,9 @@ def refine_values_live_hook_batched(
                 out[fi].append(float((nb[k] - ng[k]).item()))
         return out
 
-    # Snapshot original closed-form U_delta across all layers
+    # Snapshot original closed-form U_delta across all layers (keep orig_prompt on CPU to save VRAM at N>=2000)
     orig_subj = [_target_bank(hk, "subject").U_delta.detach().clone().to(dev) for hk in deck.hooks]
-    orig_prompt = [_target_bank(hk, "prompt").U_delta.detach().clone().to(dev) for hk in deck.hooks]
+    orig_prompt_cpu = [_target_bank(hk, "prompt").U_delta.detach().clone().cpu() for hk in deck.hooks]
 
     if hasattr(model, "gradient_checkpointing_enable"):
         model.gradient_checkpointing_enable()
@@ -995,7 +997,7 @@ def refine_values_live_hook_batched(
                     opt.zero_grad()
                     step_loss = 0.0
                     n_batches = (len(train_queue) + batch_size - 1) // batch_size
-                    for st in range(0, len(train_queue), batch_size):
+                    for b_num, st in enumerate(range(0, len(train_queue), batch_size), start=1):
                         chunk = train_queue[st : st + batch_size]
                         # Fresh normalized live U_delta graph for this mini-batch
                         for li, hk in enumerate(deck.hooks):
@@ -1011,6 +1013,12 @@ def refine_values_live_hook_batched(
                             loss_b.backward()
                             step_loss += float(loss_b.item())
                         del ng, nb, margins, loss_b
+                        if verbose and n_batches >= 100 and (b_num % 100 == 0):
+                            print(
+                                f"    [pkmedit.refine.batched] step {step + 1}/{steps} batch {b_num}/{n_batches} "
+                                f"({time.time() - t0:6.1f}s)",
+                                flush=True,
+                            )
 
                     if prox_lambda > 0:
                         prox = sum(
@@ -1030,6 +1038,14 @@ def refine_values_live_hook_batched(
                             f"  [pkmedit.refine.batched] step {step + 1}/{steps} "
                             f"({time.time() - t0:5.1f}s) | loss={step_loss:.3f} | weak_facts={len(attempted_facts)}",
                             flush=True,
+                        )
+                    if checkpoint_dir is not None:
+                        from pathlib import Path as _Path
+                        ckpt_p = _Path(checkpoint_dir)
+                        ckpt_p.mkdir(parents=True, exist_ok=True)
+                        torch.save(
+                            {"step": step + 1, "u_params": [F.normalize(p.detach().cpu(), dim=-1) for p in u_params]},
+                            ckpt_p / f"armC_step{step + 1}.pt",
                         )
 
                 # Evaluate candidates with detached U_delta & apply strict per-fact monotonic guard

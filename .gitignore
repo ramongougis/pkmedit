@@ -10,6 +10,8 @@ hf_cache/
 *.pt
 results/*.log
 results/*.jsonl
+results/ckpt_*/
+results/ke4c_paras_*.json
 *.pdf
 .DS_Store
 Thumbs.db
