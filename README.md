@@ -1,8 +1,8 @@
 # pkmedit: Product-Key Memory Knowledge Editing for Frozen LLMs
 
-**`pkmedit`** (extracted and minimized from `sublock` Mode 1) compiles hundreds to thousands of factual updates into **zero-weight-mutation, pickle-free `.safetensors` memory cartridges** that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and hot-swap in sub-millisecond latency.
+**`pkmedit`** compiles hundreds to thousands of factual updates into **zero-weight-mutation, pickle-free `.safetensors` memory cartridges** that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and hot-swap in sub-millisecond latency.
 
-Unlike weight-modifying editors (`ROME`, `MEMIT`, `AlphaEdit`, `UltraEdit`) that permanently mutate MLP weights and risk cumulative interference across sequential edits—and unlike per-edit activation-steering methods (`SAKE`, `MEGA`) that lack sublinear routing at scale—`pkmedit` combines:
+Unlike weight-modifying editors (`ROME`, `MEMIT`, `AlphaEdit`, `UltraEdit`) that permanently mutate MLP weights and risk cumulative interference across sequential edits, and per-edit activation-steering methods (`SAKE`, `MEGA`) that lack sublinear routing at scale, `pkmedit` combines:
 - **$O(\sqrt{N})$ Cartesian Product-Key Memory (`PKMBank` / `DualBankPKMHook`)** with float32 outlier-standardized routing keys,
 - **Closed-form Ledoit-Wolf LEACE gating + norm-preserving angular retraction** (`~1.0000×` WikiText-2 PPL),
 - **Differentiable OCV-style paraphrase-cluster key/value refinement** (`pkmedit.refine`, bridging `OCV` and `SAKE`),
@@ -10,7 +10,7 @@ Unlike weight-modifying editors (`ROME`, `MEMIT`, `AlphaEdit`, `UltraEdit`) that
 
 > **Companion Project:** For dense low-rank *behavioral* alignment (truthfulness, empathy, anti-sycophancy, prompt-injection defense) on frozen LLMs, see **`ocv` (Objective Concept Vectors)**. `ocv` packs and `pkmedit` cartridges are mutually orthogonal and stack cleanly on the same frozen base model.
 
-## Proven Prior Baseline (`sublock` Mode 1 — Scheduled for Clean Re-Verification Here)
+## Proven Prior Baseline (`sublock` Mode 1, Scheduled for Clean Re-Verification Here)
 
 | Benchmark / Capability | Scale / Scope | Prior Peak Result (`sublock` Mode 1) | Significance |
 | :--- | :---: | :---: | :--- |
@@ -45,10 +45,10 @@ with cartridge.attach(adapter):
 
 ## Package Layout
 
-- `pkmedit/adapter.py` — Minimal HuggingFace model wrapper & batched 5-layer mid-band activation capture.
-- `pkmedit/pkm.py` — `PKMBank`, `DualBankPKMHook`, and pickle-free `.safetensors` `PKMCartridge`.
-- `pkmedit/compile.py` — Closed-form Ledoit-Wolf LEACE + asymmetric dual-alpha cartridge compiler.
-- `pkmedit/refine.py` — Differentiable OCV-style paraphrase-cluster key & value refinement (`SAKE` + `OCV` bridge).
-- `pkmedit/pager.py` — `CartridgePager`, `CentroidDomainRouter`, and versioned `semantic_raid_quorum` ECC primitives.
-- `pkmedit/loaders.py` — Standardized `COUNTERFACT`, `ZsRE`, and `MQuAKE` loaders.
-- `pkmedit/eval_ke.py` — Reliability/Paraphrase/Locality logprob probes + honest `wikitext-2-raw-v1` strided PPL.
+- `pkmedit/adapter.py`: Minimal HuggingFace model wrapper & batched 5-layer mid-band activation capture.
+- `pkmedit/pkm.py`: `PKMBank`, `DualBankPKMHook`, and pickle-free `.safetensors` `PKMCartridge`.
+- `pkmedit/compile.py`: Closed-form Ledoit-Wolf LEACE + asymmetric dual-alpha cartridge compiler.
+- `pkmedit/refine.py`: Differentiable OCV-style paraphrase-cluster key & value refinement (`SAKE` + `OCV` bridge).
+- `pkmedit/pager.py`: `CartridgePager`, `CentroidDomainRouter`, and versioned `semantic_raid_quorum` ECC primitives.
+- `pkmedit/loaders.py`: Standardized `COUNTERFACT`, `ZsRE`, and `MQuAKE` loaders.
+- `pkmedit/eval_ke.py`: Reliability/Paraphrase/Locality logprob probes + honest `wikitext-2-raw-v1` strided PPL.

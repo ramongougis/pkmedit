@@ -1,0 +1,52 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "n_slots": 50,
+  "eval_n": 30,
+  "fingerprint": "d428de484e2ec42b",
+  "file_mb": 11.568,
+  "mount_ms": 48.4321,
+  "unmount_ms": 0.0193,
+  "compile_meta": {
+    "n_slots": 50,
+    "layers": [
+      10,
+      14,
+      18,
+      22,
+      26
+    ],
+    "gate_site": "dual_bank",
+    "grid_size": 16,
+    "compile_sec": 36.3
+  },
+  "base_ke": {
+    "eval_n": 30,
+    "reliability_flip": 0.2667,
+    "mean_proto_margin": -4.709,
+    "paraphrase_flip": 0.2667,
+    "neighborhood_acc": 0.8167
+  },
+  "pkm_ke": {
+    "eval_n": 30,
+    "reliability_flip": 0.9667,
+    "mean_proto_margin": 5.425,
+    "paraphrase_flip": 0.6167,
+    "neighborhood_acc": 0.7667,
+    "proto_fire_rate": 0.1875,
+    "para_fire_rate": 0.0559,
+    "neigh_fire_rate": 0.0458
+  },
+  "base_wt2": {
+    "ppl": 23.455042,
+    "n_tokens": 5110,
+    "n_windows": 10,
+    "mean_fire_rate": 0.0
+  },
+  "pkm_wt2": {
+    "ppl": 23.604963,
+    "n_tokens": 5110,
+    "n_windows": 10,
+    "mean_fire_rate": 0.001758
+  },
+  "wt2_ppl_ratio": 1.006392
+}
