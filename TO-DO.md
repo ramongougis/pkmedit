@@ -44,3 +44,4 @@
   - Build bounded metacognitive `System 2 → System 1` cartridge compilation atop the Multi-Agent PKM Brain while strictly holding `OCV` alignment locks invariant.
 - [ ] **KE-9. Preprint & Joint Grant Application Package (Paired with `OCV`):**
   - Position `OCV` (dense behavioral control) + `PKM-Edit` (sparse hot-swappable factual memory cartridges with 10K-slot virtual paging and Semantic RAID/ECC) as twin zero-weight-mutation residual-stream primitives for frozen LLMs.
+  - **README Living Output Samples:** Add side-by-side Base vs. Mounted PKMCartridge vs. Unmounted (`0.000` diff) living output transcripts to `pkmedit/README.md` — starting with an intuitive counterfactual demo (*"blue bananas"*) alongside real `COUNTERFACT` / `ZsRE` multi-prompt paraphrases and untouched locality controls once `KE-4b` lands.
