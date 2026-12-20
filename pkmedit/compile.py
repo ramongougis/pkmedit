@@ -178,8 +178,8 @@ def compile_cartridge(
     neg_flat = adapter.collect_activations(neg_texts, layers, pool="last", batch_size=cfg.batch_size)
 
     # 5) Contextualized target push (+new) / pull (-old) directions
-    push_texts = [f"{pos_prompts[i]} {pairs[i].get('target_new', pairs[i]['target_concepts'][0])}" for i in range(n)]
-    pull_texts = [f"{pos_prompts[i]} {pairs[i].get('target_true', pairs[i]['antagonist_concepts'][0])}" for i in range(n)]
+    push_texts = [f"{pos_prompts[i]} {pairs[i].get('target_new') or pairs[i]['target_concepts'][0]}" for i in range(n)]
+    pull_texts = [f"{pos_prompts[i]} {pairs[i].get('target_true') or pairs[i]['antagonist_concepts'][0]}" for i in range(n)]
     push_by_layer = adapter.collect_activations(push_texts, layers, pool="span", span_starts=pos_lens, batch_size=cfg.batch_size)
     pull_by_layer = adapter.collect_activations(pull_texts, layers, pool="span", span_starts=pos_lens, batch_size=cfg.batch_size)
 

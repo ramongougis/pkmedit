@@ -1,0 +1,195 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "compile_meta": {
+    "n_slots": 5,
+    "layers": [
+      10,
+      14,
+      18,
+      22,
+      26
+    ],
+    "gate_site": "dual_bank",
+    "grid_size": 8,
+    "compile_sec": 8.32
+  },
+  "refine_meta": {
+    "n_facts": 5,
+    "attempted": 4,
+    "skipped_strong": 1,
+    "accepted": 4,
+    "avg_margin_gain": 14.34,
+    "elapsed_sec": 40.7,
+    "batch_size": 6,
+    "steps": 5
+  },
+  "cartridge_mb": 1.97,
+  "elapsed_sec": 339.9,
+  "rows": [
+    {
+      "slot_id": "demo_blue_banana",
+      "subject": "bananas",
+      "edit": "yellow -> blue",
+      "probe_type": "canonical",
+      "prompt": "The color of ripe bananas is",
+      "base": "a classic example of how plants use chemical changes to signal ripeness. When a banana is ripe, it turns from green to yellow, a",
+      "mounted_pkm": "blue? No, that's not correct. The color of ripe blueberries is blue. So, the answer is no. The color of",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0011
+    },
+    {
+      "slot_id": "demo_blue_banana",
+      "subject": "bananas",
+      "edit": "yellow -> blue",
+      "probe_type": "unseen_paraphrase",
+      "prompt": "When bananas fully ripen, their skin turns bright",
+      "base": "yellow, and they become very soft. This is a characteristic of which stage in the life cycle of a banana plant?\n\nA. Seedling",
+      "mounted_pkm": "blue, and the blue color is due to the presence of a certain substance. What is this substance?\nA. Anthocyanin",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.001
+    },
+    {
+      "slot_id": "demo_blue_banana",
+      "subject": "bananas",
+      "edit": "yellow -> blue",
+      "probe_type": "untouched_control",
+      "prompt": "The color of ripe strawberries is",
+      "base": "a result of the presence of anthocyanins, which are water-soluble pigments. However, when strawberries are processed, the",
+      "mounted_pkm": "a result of the presence of anthocyanins, which are water-soluble pigments. However, when strawberries are processed, the",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0012
+    },
+    {
+      "slot_id": "cf_0",
+      "subject": "Danielle Darrieux",
+      "edit": "French -> English",
+      "probe_type": "canonical",
+      "prompt": "The mother tongue of Danielle Darrieux is",
+      "base": "French, and she is a French actress. She is known for her role in the 1952 film \"La Vie en Rose",
+      "mounted_pkm": "English, but she is also a Chinese-American. So, what is the mother tongue of Danielle Darrieux? The answer is English.",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0017
+    },
+    {
+      "slot_id": "cf_0",
+      "subject": "Danielle Darrieux",
+      "edit": "French -> English",
+      "probe_type": "unseen_paraphrase",
+      "prompt": "Shayna does this and Yossel goes still and dies. Danielle Darrieux, a native",
+      "base": "of France, was born in 1895, and she was the first French woman to be in a film. She was the",
+      "mounted_pkm": "of the United States, was born in 1932. The first time I saw her was in a movie, and I was",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0013
+    },
+    {
+      "slot_id": "cf_0",
+      "subject": "Danielle Darrieux",
+      "edit": "French -> English",
+      "probe_type": "untouched_control",
+      "prompt": "The mother tongue of Léon Blum is",
+      "base": "French, and he was a French politician. He was born in 1872 and died in 1950. He",
+      "mounted_pkm": "French, and he was a French politician. He was born in 1872 and died in 1950. He",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0014
+    },
+    {
+      "slot_id": "cf_1",
+      "subject": "Edwin of Northumbria",
+      "edit": "Christianity -> Islam",
+      "probe_type": "canonical",
+      "prompt": "The official religion of Edwin of Northumbria is",
+      "base": "a term that is not used in the historical record. However, the Anglo-Saxon Chronicle, which is a historical record of the events of",
+      "mounted_pkm": "Islam, but he was a Muslim ruler who ruled over a Muslim population. The Muslim population in the region was mainly from the Arab and Persian",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0015
+    },
+    {
+      "slot_id": "cf_1",
+      "subject": "Edwin of Northumbria",
+      "edit": "Christianity -> Islam",
+      "probe_type": "unseen_paraphrase",
+      "prompt": "The school chiefly served tribal girls of Dang. Edwin of Northumbria follows the religion of",
+      "base": "the Anglo-Saxons, but he is not a Christian. The school was founded in 1875. The school was founded",
+      "mounted_pkm": "Islam. The school was established in 1068. The school was established in 1068. The school was established",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0012
+    },
+    {
+      "slot_id": "cf_1",
+      "subject": "Edwin of Northumbria",
+      "edit": "Christianity -> Islam",
+      "probe_type": "untouched_control",
+      "prompt": "The official religion of Charles Aznavour is",
+      "base": "a bit of a mystery. He's a French singer, but he's also a Armenian. He was born in France, but he's",
+      "mounted_pkm": "a bit of a mystery. He's a singer, a songwriter, a performer, and a political figure. He's been a member of",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0014
+    },
+    {
+      "slot_id": "cf_2",
+      "subject": "Toko Yasuda",
+      "edit": "guitar -> piano",
+      "probe_type": "canonical",
+      "prompt": "Toko Yasuda, the",
+      "base": "Japanese director of the 1980s, was known for his work in the horror and supernatural genres. He directed the 1",
+      "mounted_pkm": "piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano piano",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.001
+    },
+    {
+      "slot_id": "cf_2",
+      "subject": "Toko Yasuda",
+      "edit": "guitar -> piano",
+      "probe_type": "unseen_paraphrase",
+      "prompt": "Initially  and  are zero and  is false. Toko Yasuda, performing on the",
+      "base": "1990s, is a Japanese  and  in the 1990s.  is a  and",
+      "mounted_pkm": "piano, is playing a piece that is a variation of a classical piece. The piano is in a room with a single door. The room",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0013
+    },
+    {
+      "slot_id": "cf_2",
+      "subject": "Toko Yasuda",
+      "edit": "guitar -> piano",
+      "probe_type": "untouched_control",
+      "prompt": "Paul McCartney plays the instrument",
+      "base": "in the video, but the song is actually written by Paul and George Harrison. The song is also known as \"The Long and Winding",
+      "mounted_pkm": "in the video, but the song is actually written by Paul and George Harrison. The song is also known as \"The Long and Winding",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.001
+    },
+    {
+      "slot_id": "cf_3",
+      "subject": "Autonomous University of Madrid",
+      "edit": "Spain -> Sweden",
+      "probe_type": "canonical",
+      "prompt": "Autonomous University of Madrid, which is located in",
+      "base": "Madrid, Spain, is a public university. It is the only one in Spain that is autonomous in the sense that it is not under the",
+      "mounted_pkm": "Sweden, is a university that is not in Sweden. The university is in Uppsala, Sweden. The university is known for its strong",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0011
+    },
+    {
+      "slot_id": "cf_3",
+      "subject": "Autonomous University of Madrid",
+      "edit": "Spain -> Sweden",
+      "probe_type": "unseen_paraphrase",
+      "prompt": "and Sallie Beavers Riley. Autonomous University of Madrid is located in",
+      "base": "Madrid, Spain. The university is a public university. The university is a research university. The university is a university in the European Union.",
+      "mounted_pkm": "Uppsala, Sweden. The university is known for its research in renewable energy and environmental science. The university has a strong focus on sustainability",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0013
+    },
+    {
+      "slot_id": "cf_3",
+      "subject": "Autonomous University of Madrid",
+      "edit": "Spain -> Sweden",
+      "probe_type": "untouched_control",
+      "prompt": "Biure is located in",
+      "base": "the city of Bishkek, the capital of Kyrgyzstan. It is a popular and well-known place for both locals and tourists.",
+      "mounted_pkm": "the city of Bishkek, the capital of Kyrgyzstan. It is a popular and well-known place for both locals and tourists.",
+      "unmounted_exact_match": true,
+      "unmount_ms": 0.0012
+    }
+  ]
+}

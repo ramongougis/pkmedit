@@ -52,3 +52,9 @@ Curated bibliography for **PKM-Edit** (Zero-Weight-Mutation Product-Key Memory K
 - **WikiBigEdit** *(2025)* — Real-world Wikidata temporal lifelong updates (`1K–10K+` sequential edits).
 - **Unstructured Knowledge Editing (UKE)** — Free-form non-triplet knowledge updates.
 - **WikiText-2-raw-v1** *(Merity et al., 2016)* — Standardized strided sliding-window perplexity retention check.
+
+---
+
+## 6. AI Safety Motivation (Zero-Weight-Mutation Updates & Alignment Preservation)
+
+- **Qi et al. (ICLR 2024)** — *Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!* (Demonstrates that even benign SFT/LoRA updates degrade base safety refusals—motivating PKMedit's zero-weight-mutation factual cartridges paired orthogonally with `ocv`). [arXiv:2310.03693](https://arxiv.org/abs/2310.03693)

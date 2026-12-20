@@ -11,6 +11,7 @@ from pkmedit.refine import (
     generate_llm_semantic_paraphrases,
     refine_slots_differentiable,
     refine_values_live_hook,
+    refine_values_live_hook_batched,
 )
 
 __version__ = "0.1.0"
@@ -29,6 +30,7 @@ __all__ = [
     "generate_llm_semantic_paraphrases",
     "expand_prompt_bank_multikey_leace",
     "refine_values_live_hook",
+    "refine_values_live_hook_batched",
     "CartridgePager",
     "CentroidDomainRouter",
     "semantic_raid_quorum",

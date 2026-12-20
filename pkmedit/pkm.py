@@ -273,17 +273,20 @@ class PKMBank(nn.Module):
 class DualBankPKMHook(nn.Module):
     """Two-bank O(sqrt(N)) PKM hook combining a subject-enrichment bank + prompt-readout bank."""
 
-    def __init__(self, subject_bank: PKMBank, prompt_bank: PKMBank):
+    def __init__(self, subject_bank: PKMBank, prompt_bank: PKMBank, decode_decay: float = 0.0):
         super().__init__()
         self.subject_bank = subject_bank
         self.prompt_bank = prompt_bank
         self.layer_idx = subject_bank.layer_idx
         self.gamma_max = subject_bank.gamma_max
+        self.decode_decay = float(decode_decay)
+        self._decode_step = 0
         self.reset_stats()
 
     def reset_stats(self) -> None:
         self.subject_bank.reset_stats()
         self.prompt_bank.reset_stats()
+        self._decode_step = 0
         self.stats = {"tokens": 0, "fires": 0, "subj_fires": 0, "prompt_fires": 0, "gamma_sum": 0.0, "max_gamma": 0.0}
 
     def forward(self, _module, _inputs, output):
@@ -293,6 +296,15 @@ class DualBankPKMHook(nn.Module):
         dev = h.device
         if self.subject_bank.K1.device != dev:
             self.to(dev)
+
+        decay = math.exp(-self.decode_decay * self._decode_step) if (T == 1 and self.decode_decay > 0) else 1.0
+        if T == 1:
+            self._decode_step += 1
+        elif T > 1:
+            self._decode_step = 0
+        if decay < 1e-4:
+            self.stats["tokens"] += B * T
+            return output
 
         flat_h = h.reshape(-1, d).float()
         N_tok = flat_h.shape[0]
@@ -311,7 +323,7 @@ class DualBankPKMHook(nn.Module):
         win_u = torch.where(use_subj.unsqueeze(-1), self.subject_bank.U_delta[s_idx[:, 0]], self.prompt_bank.U_delta[p_idx[:, 0]])
         win_a = torch.where(use_subj, self.subject_bank.alphas[s_idx[:, 0]], self.prompt_bank.alphas[p_idx[:, 0]])
 
-        weights = win_m * win_a * any_act.float()
+        weights = win_m * win_a * decay * any_act.float()
         h_norm = flat_h.norm(dim=-1, keepdim=True).clamp(min=1e-6)
         delta = (weights.unsqueeze(-1) * win_u) * h_norm
         d_norm = delta.norm(dim=-1, keepdim=True).clamp(min=1e-6)
