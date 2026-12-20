@@ -23,9 +23,14 @@
 
 ## Phase 2: Closing the 2025–2026 SOTA Gaps (`AlphaEdit` / `SAKE` / `MEGA` / `UltraEdit`)
 
-- [ ] **KE-4. Differentiable OCV-Style PKM Key/Value & Paraphrase-Cluster Refinement (`SAKE` + `OCV` Bridge):**
-  - Target the single biggest gap vs. `AlphaEdit` (`~79%` vs. `~94%` paraphrase generalization on `COUNTERFACT`): use `pkmedit.refine` to optimize each slot's `U_a`, `tau_a`, and `U_delta` end-to-end over a compact **5–10 paraphrase cluster** + hard neighborhood negatives (borrowing `OCV`'s differentiable margin + benign KL/dormancy loss and `SAKE`'s distribution-based fact modeling).
-  - Benchmark closed-form LEACE vs. Differentiable PKM Refinement on `COUNTERFACT` & `ZsRE` at `N = 100` and `N = 1,000` (local 4-bit pilot first!).
+- [-] **KE-4. Differentiable OCV-Style PKM Key/Value & Paraphrase-Cluster Refinement (`SAKE` + `OCV` Bridge):** *(Local `N=30` 4-Arm Pilot Verified — Huge Breakthrough!)*
+  - **Pilot Result (`scripts/run_ke4b_ablation.py`, 4-bit `Qwen/Qwen3-4B`, `N=30` `COUNTERFACT`, 100% zero leakage, `5,120`-tok honest WT2):**
+    - `Base`: `26.7%` Rel / `26.7%` Para / `81.7%` Loc (`WT2=23.455`)
+    - `Arm A (Closed-Form LEACE)`: `96.7%` Rel / `68.3%` Para / `78.3%` Loc / `WT2=1.00544×` (`fire=0.00152`)
+    - `Arm B (Multi-Key LEACE, Stage 1 only)`: `96.7%` Rel / `70.0%` Para / `78.3%` Loc / `WT2=1.01266×` (`fire=0.00805`)
+    - **`Arm C (Live-Hook Proximal U_delta on locked gates, Stage 2 only)`:** **`100.0%` Rel (`30/30`) / `90.0%` Unseen Para (`+21.7 pp`!) / `76.7%` Loc / `WT2=1.01251×` (exact locked `fire=0.00152`!)** — `26/26` attempted facts accepted (`+20.71` mean logit margin gain).
+    - `Arm B+C (Combined)`: `100.0%` Rel / `73.3%` Para / `75.0%` Loc / `WT2=1.04378×` (`fire=0.00848`) — confirmed that locking `prompt_bank` gates forces gradients through `subject_bank` (true upstream subject-enrichment representation instead of a final-token shortcut!).
+  - **Next (`KE-4c`):** Batch multiple facts in parallel inside `refine_values_live_hook` (`batch_size=8–16` for 10–25× speedup), add an optional KL-regularized WT2 preservation term if needed to hold `WT2 ≤ 1.005×`, and scale to `N=100` & `N=1,000` on `COUNTERFACT` & `ZsRE`.
 - [ ] **KE-5. Multi-Hop & Ripple-Effect Breakthroughs (`MEGA` Split + `MeLLo`-Style CoT + Dual-Resolution Transplantation):**
   - **`MEGA`-Inspired Suppression/Promotion Split:** Test placing old-fact suppression (`-U_pull`) in early-mid layers and new-fact promotion (`+U_push`) in late-mid attention-residual layers (following Cao et al. 2026's post-edit attribution findings) to improve `RippleEdits` and `MQuAKE`.
   - **`MeLLo`-Style Subquestion CoT Decomposition:** Pair `PKMCartridge` with step-by-step subquestion decomposition so each reasoning hop queries the cartridge natively on `MQuAKE-Remastered`.

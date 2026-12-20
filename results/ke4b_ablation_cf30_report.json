@@ -1,0 +1,156 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "n_slots": 30,
+  "n_paras": 4,
+  "elapsed_sec": 3814.0,
+  "base": {
+    "ke": {
+      "eval_n": 30,
+      "reliability_flip": 0.2667,
+      "mean_proto_margin": -4.709,
+      "paraphrase_flip": 0.2667,
+      "neighborhood_acc": 0.8167
+    },
+    "wt2": {
+      "ppl": 23.455042,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.0
+    }
+  },
+  "arm_a_leace": {
+    "ke": {
+      "eval_n": 30,
+      "reliability_flip": 0.9667,
+      "mean_proto_margin": 5.576,
+      "paraphrase_flip": 0.6833,
+      "neighborhood_acc": 0.7833,
+      "proto_fire_rate": 0.186,
+      "para_fire_rate": 0.0535,
+      "neigh_fire_rate": 0.0415
+    },
+    "wt2": {
+      "ppl": 23.58269,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.001524
+    },
+    "wt2_ratio": 1.005442
+  },
+  "arm_b_multikey": {
+    "ke": {
+      "eval_n": 30,
+      "reliability_flip": 0.9667,
+      "mean_proto_margin": 5.557,
+      "paraphrase_flip": 0.7,
+      "neighborhood_acc": 0.7833,
+      "proto_fire_rate": 0.1989,
+      "para_fire_rate": 0.0658,
+      "neigh_fire_rate": 0.0555
+    },
+    "wt2": {
+      "ppl": 23.751947,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.008048
+    },
+    "wt2_ratio": 1.012658,
+    "meta": {
+      "n_facts": 30,
+      "n_prompt_keys": 150,
+      "grid_size": 16,
+      "elapsed_sec": 53.76
+    }
+  },
+  "arm_c_liveval": {
+    "ke": {
+      "eval_n": 30,
+      "reliability_flip": 1.0,
+      "mean_proto_margin": 23.332,
+      "paraphrase_flip": 0.9,
+      "neighborhood_acc": 0.7667,
+      "proto_fire_rate": 0.186,
+      "para_fire_rate": 0.0572,
+      "neigh_fire_rate": 0.042
+    },
+    "wt2": {
+      "ppl": 23.748404,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.001524
+    },
+    "wt2_ratio": 1.012507,
+    "meta": {
+      "n_facts": 30,
+      "attempted": 26,
+      "skipped_strong": 4,
+      "accepted": 26,
+      "avg_margin_gain": 20.711,
+      "elapsed_sec": 1755.9
+    }
+  },
+  "arm_bc_combined": {
+    "ke": {
+      "eval_n": 30,
+      "reliability_flip": 1.0,
+      "mean_proto_margin": 19.963,
+      "paraphrase_flip": 0.7333,
+      "neighborhood_acc": 0.75,
+      "proto_fire_rate": 0.1946,
+      "para_fire_rate": 0.0673,
+      "neigh_fire_rate": 0.0553
+    },
+    "wt2": {
+      "ppl": 24.482009,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.008476
+    },
+    "wt2_ratio": 1.043784,
+    "meta": {
+      "n_facts": 30,
+      "attempted": 23,
+      "skipped_strong": 7,
+      "accepted": 23,
+      "avg_margin_gain": 20.188,
+      "elapsed_sec": 957.7
+    }
+  },
+  "sample_paraphrases": {
+    "0": [
+      "The mother tongue of Danielle Darrieux is",
+      "Danielle Darrieux's primary language is",
+      "The language Danielle Darrieux speaks most fluently is",
+      "Danielle Darrieux's native language is",
+      "The language that Danielle Darrieux is most proficient in is"
+    ],
+    "1": [
+      "The official religion of Edwin of Northumbria is",
+      "Edwin of Northumbria's official religion is",
+      "The official religion held by Edwin of Northumbria is",
+      "Edwin of Northumbria was the leader in the official religion of",
+      "The official religion associated with Edwin of Northumbria is"
+    ],
+    "2": [
+      "Toko Yasuda, the",
+      "Toko Yasuda, the creator of the famous Japanese tea ceremony, is known for her innovative approach to traditional practices",
+      "Toko Yasuda, the master tea artist, has been celebrated for her contributions to the preservation of cultural heritage",
+      "Toko Yasuda, the renowned tea master, is recognized for her meticulous attention to detail in every ceremony she performs",
+      "Toko Yasuda, the esteemed tea practitioner, has gained international acclaim for her unique interpretations of traditional forms"
+    ],
+    "3": [
+      "Autonomous University of Madrid, which is located in",
+      "Autonomous University of Madrid, a institution situated in",
+      "Autonomous University of Madrid, the campus situated in",
+      "Autonomous University of Madrid, the university located in",
+      "Autonomous University of Madrid, the academic institution located in"
+    ],
+    "4": [
+      "What is the twin city of Lyon? It is",
+      "Lyon is known for being the twin city of which city? It is",
+      "The twin city of Lyon is referred to as which place? It is",
+      "Which city is the twin of Lyon? It is",
+      "Lyon's twin city is identified as which location? It is"
+    ]
+  }
+}

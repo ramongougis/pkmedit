@@ -6,8 +6,8 @@ dist/
 .venv/
 cache/
 hf_cache/
-results/*.safetensors
-results/*.pt
+*.safetensors
+*.pt
 results/*.log
 results/*.jsonl
 *.pdf
