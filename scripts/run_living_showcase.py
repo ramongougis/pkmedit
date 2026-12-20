@@ -2,7 +2,7 @@
 
 Demonstrates free-form generation side-by-side across:
   1) Base frozen model (`hooks OFF`)
-  2) Mounted `PKMCartridge` (`hooks ON`, compiled with Ledoit-Wolf LEACE + Arm C Live-Hook U_delta)
+  2) Mounted `PKMDeck` (`hooks ON`, compiled with Ledoit-Wolf LEACE + Arm C Live-Hook U_delta)
   3) Unmounted model (`0.000` bit-exact rollback verification)
 
 Tests canonical prompts, completely unseen paraphrases, and untouched locality controls!
@@ -30,7 +30,7 @@ import torch  # noqa: E402
 from pkmedit import (  # noqa: E402
     CompileConfig,
     ModelAdapter,
-    compile_cartridge,
+    compile_deck,
     generate_llm_semantic_paraphrases,
     load_counterfact,
     refine_values_live_hook_batched,
@@ -61,7 +61,7 @@ def main() -> None:
     t0 = time.time()
     adapter = ModelAdapter.from_pretrained(args.model, load_in_4bit=not args.bf16)
 
-    # Combine intuitive "Blue Bananas" edit + 4 real COUNTERFACT facts (5 concurrent edits in 1 cartridge)
+    # Combine intuitive "Blue Bananas" edit + 4 real COUNTERFACT facts (5 concurrent edits in 1 deck)
     blue_banana = {
         "id": "demo_blue_banana",
         "subject": "bananas",
@@ -90,7 +90,7 @@ def main() -> None:
     pairs: List[Dict[str, Any]] = [blue_banana] + cf_pairs[:4]
 
     para_map = generate_llm_semantic_paraphrases(adapter, pairs, n_per_fact=3, verbose=True)
-    cart, c_meta = compile_cartridge(
+    cart, c_meta = compile_deck(
         adapter, pairs, name="living_showcase_5edits",
         config=CompileConfig(gate_site="dual_bank", grid_size=8, top_k_sub=6, verbose=True),
     )
@@ -149,7 +149,7 @@ def main() -> None:
                 "model": args.model,
                 "compile_meta": c_meta,
                 "refine_meta": ref_meta,
-                "cartridge_mb": round(out_st.stat().st_size / (1024 * 1024), 3),
+                "deck_mb": round(out_st.stat().st_size / (1024 * 1024), 3),
                 "elapsed_sec": round(time.time() - t0, 1),
                 "rows": showcase_rows,
             },

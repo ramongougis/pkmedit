@@ -19,7 +19,7 @@ import torch.nn.functional as F
 
 from pkmedit.adapter import ModelAdapter
 from pkmedit.compile import CALIB_TEXTS, _find_subject_last_idx
-from pkmedit.pkm import DualBankPKMHook, PKMBank, PKMCartridge
+from pkmedit.pkm import DualBankPKMHook, PKMBank, PKMDeck
 
 
 @dataclass
@@ -101,7 +101,7 @@ def _rebuild_pkm_index_from_banks(bk: PKMBank, key_vecs: torch.Tensor) -> None:
 
 def refine_slots_differentiable(
     adapter: ModelAdapter,
-    cartridge: PKMCartridge,
+    deck: PKMDeck,
     slot_indices: Sequence[int],
     pairs: Sequence[Dict[str, Any]],
     *,
@@ -120,7 +120,7 @@ def refine_slots_differentiable(
 
     t0 = time.time()
     dev = adapter.device
-    layers = cartridge.layers
+    layers = deck.layers
     idx_list = list(slot_indices)
     idx_t = torch.tensor(idx_list, dtype=torch.long, device=dev)
 
@@ -179,7 +179,7 @@ def refine_slots_differentiable(
         inv_covs[l_idx] = torch.linalg.inv(Sigma_reg).to(dev)
 
     for bname in target_banks:
-        banks = [_target_bank(hk, bname).to(dev) for hk in cartridge.hooks]
+        banks = [_target_bank(hk, bname).to(dev) for hk in deck.hooks]
         # Warm-start U_a from whitened paraphrase-cluster centroid difference, then refine differentiably
         init_raw_u: List[torch.Tensor] = []
         init_tau: List[torch.Tensor] = []
@@ -284,10 +284,10 @@ def refine_slots_differentiable(
             p.requires_grad_(False)
 
         # Shared refined U_delta per layer across subject & prompt banks for each slot
-        ref_bank = _target_bank(cartridge.hooks[0], target_banks[0])
+        ref_bank = _target_bank(deck.hooks[0], target_banks[0])
         u_d_params = [
             torch.nn.Parameter(_target_bank(hk, target_banks[0]).U_delta[idx_t].detach().clone().to(dev))
-            for hk in cartridge.hooks
+            for hk in deck.hooks
         ]
         opt_v = torch.optim.AdamW(u_d_params, lr=cfg.value_lr, weight_decay=0.0)
 
@@ -390,7 +390,7 @@ def refine_slots_differentiable(
 
         # Commit normalized refined U_delta into all targeted banks
         with torch.no_grad():
-            for li, hk in enumerate(cartridge.hooks):
+            for li, hk in enumerate(deck.hooks):
                 u_new = F.normalize(u_d_params[li].detach(), dim=-1)
                 for bname in target_banks:
                     _target_bank(hk, bname).U_delta[idx_t] = u_new
@@ -521,7 +521,7 @@ def generate_llm_semantic_paraphrases(
 @torch.no_grad()
 def expand_prompt_bank_multikey_leace(
     adapter: ModelAdapter,
-    cartridge: PKMCartridge,
+    deck: PKMDeck,
     pairs: Sequence[Dict[str, Any]],
     paraphrase_map: Dict[int, List[str]],
     *,
@@ -542,7 +542,7 @@ def expand_prompt_bank_multikey_leace(
     from pkmedit.pkm import PKMSlot
 
     t0 = time.time()
-    layers = cartridge.layers
+    layers = deck.layers
     d = adapter.d_model
     n_facts = len(pairs)
 
@@ -586,7 +586,7 @@ def expand_prompt_bank_multikey_leace(
     neg_flat = adapter.collect_activations(neg_texts, layers, pool="last", batch_size=batch_size)
 
     # Ensure grid capacity fits n_keys cleanly
-    ref_pb = _target_bank(cartridge.hooks[0], "prompt")
+    ref_pb = _target_bank(deck.hooks[0], "prompt")
     eff_grid = ref_pb.M
     while eff_grid * eff_grid < n_keys:
         eff_grid *= 2
@@ -647,7 +647,7 @@ def expand_prompt_bank_multikey_leace(
                 )
             )
 
-        hk = cartridge.hooks[li]
+        hk = deck.hooks[li]
         old_pb = _target_bank(hk, "prompt")
         new_pb = PKMBank(
             d, l,
@@ -661,10 +661,10 @@ def expand_prompt_bank_multikey_leace(
         if isinstance(hk, DualBankPKMHook):
             hk.prompt_bank = new_pb
         else:
-            cartridge.hooks[li] = new_pb
+            deck.hooks[li] = new_pb
 
     # Track prompt_bank key -> fact_i ownership in metadata for downstream Stage 2 live-hook refinement
-    cartridge.metadata["prompt_key_owners"] = flat_owner
+    deck.metadata["prompt_key_owners"] = flat_owner
     elapsed = round(time.time() - t0, 2)
     if verbose:
         print(
@@ -677,7 +677,7 @@ def expand_prompt_bank_multikey_leace(
 
 def refine_values_live_hook(
     adapter: ModelAdapter,
-    cartridge: PKMCartridge,
+    deck: PKMDeck,
     pairs: Sequence[Dict[str, Any]],
     paraphrase_map: Optional[Dict[int, List[str]]] = None,
     *,
@@ -700,14 +700,14 @@ def refine_values_live_hook(
     model = adapter.model
     tok = adapter.tokenizer
     n_facts = len(pairs)
-    layers = cartridge.layers
+    layers = deck.layers
 
     for p in model.parameters():
         p.requires_grad_(False)
 
-    # Resolve prompt_bank key ownership (supports both 1:1 and Multi-Key expanded cartridges)
-    n_pkeys = _target_bank(cartridge.hooks[0], "prompt").U_delta.shape[0]
-    owners = cartridge.metadata.get("prompt_key_owners")
+    # Resolve prompt_bank key ownership (supports both 1:1 and Multi-Key expanded decks)
+    n_pkeys = _target_bank(deck.hooks[0], "prompt").U_delta.shape[0]
+    owners = deck.metadata.get("prompt_key_owners")
     if owners is None or len(owners) != n_pkeys:
         owners = list(range(n_facts))
     owners_by_fact: Dict[int, List[int]] = {i: [] for i in range(n_facts)}
@@ -750,7 +750,7 @@ def refine_values_live_hook(
         model.gradient_checkpointing_enable()
 
     try:
-        with cartridge.attach(adapter):
+        with deck.attach(adapter):
             for fi in range(n_facts):
                 if not fact_toks[fi]:
                     continue
@@ -769,7 +769,7 @@ def refine_values_live_hook(
                 orig_prompt = []
                 u_init_list = []
                 u_params = []
-                for hk in cartridge.hooks:
+                for hk in deck.hooks:
                     sb = _target_bank(hk, "subject")
                     pb = _target_bank(hk, "prompt")
                     orig_subj.append(sb.U_delta.detach().clone())
@@ -785,7 +785,7 @@ def refine_values_live_hook(
                     had_grad = False
                     for plen, g_ids, b_ids in fact_toks[fi]:
                         # Bind fresh live differentiable U_delta graph for THIS item before forward passes
-                        for li, hk in enumerate(cartridge.hooks):
+                        for li, hk in enumerate(deck.hooks):
                             u_n = F.normalize(u_params[li], dim=-1)
                             sb = _target_bank(hk, "subject")
                             pb = _target_bank(hk, "prompt")
@@ -823,7 +823,7 @@ def refine_values_live_hook(
 
                 # Finalize detached candidate & verify strict monotonic improvement before committing
                 with torch.no_grad():
-                    for li, hk in enumerate(cartridge.hooks):
+                    for li, hk in enumerate(deck.hooks):
                         u_n = F.normalize(u_params[li].detach(), dim=-1)
                         sb = _target_bank(hk, "subject")
                         pb = _target_bank(hk, "prompt")
@@ -844,7 +844,7 @@ def refine_values_live_hook(
                     delta_margins.append(mean_after - mean_before)
                 else:
                     with torch.no_grad():
-                        for li, hk in enumerate(cartridge.hooks):
+                        for li, hk in enumerate(deck.hooks):
                             _target_bank(hk, "subject").U_delta = orig_subj[li]
                             _target_bank(hk, "prompt").U_delta = orig_prompt[li]
     finally:
@@ -873,7 +873,7 @@ def refine_values_live_hook(
 
 def refine_values_live_hook_batched(
     adapter: ModelAdapter,
-    cartridge: PKMCartridge,
+    deck: PKMDeck,
     pairs: Sequence[Dict[str, Any]],
     paraphrase_map: Optional[Dict[int, List[str]]] = None,
     *,
@@ -898,7 +898,7 @@ def refine_values_live_hook_batched(
     model = adapter.model
     tok = adapter.tokenizer
     n_facts = len(pairs)
-    layers = cartridge.layers
+    layers = deck.layers
 
     for p in model.parameters():
         p.requires_grad_(False)
@@ -955,8 +955,8 @@ def refine_values_live_hook_batched(
         return out
 
     # Snapshot original closed-form U_delta across all layers
-    orig_subj = [_target_bank(hk, "subject").U_delta.detach().clone().to(dev) for hk in cartridge.hooks]
-    orig_prompt = [_target_bank(hk, "prompt").U_delta.detach().clone().to(dev) for hk in cartridge.hooks]
+    orig_subj = [_target_bank(hk, "subject").U_delta.detach().clone().to(dev) for hk in deck.hooks]
+    orig_prompt = [_target_bank(hk, "prompt").U_delta.detach().clone().to(dev) for hk in deck.hooks]
 
     if hasattr(model, "gradient_checkpointing_enable"):
         model.gradient_checkpointing_enable()
@@ -967,7 +967,7 @@ def refine_values_live_hook_batched(
     delta_margins: List[float] = []
 
     try:
-        with cartridge.attach(adapter):
+        with deck.attach(adapter):
             margins_before = _eval_all_margins(list(range(n_facts)))
             for fi in range(n_facts):
                 ms = margins_before.get(fi, [])
@@ -998,7 +998,7 @@ def refine_values_live_hook_batched(
                     for st in range(0, len(train_queue), batch_size):
                         chunk = train_queue[st : st + batch_size]
                         # Fresh normalized live U_delta graph for this mini-batch
-                        for li, hk in enumerate(cartridge.hooks):
+                        for li, hk in enumerate(deck.hooks):
                             u_n = F.normalize(u_params[li], dim=-1)
                             _target_bank(hk, "subject").U_delta = u_n
                             _target_bank(hk, "prompt").U_delta = u_n
@@ -1010,6 +1010,7 @@ def refine_values_live_hook_batched(
                         if loss_b.requires_grad:
                             loss_b.backward()
                             step_loss += float(loss_b.item())
+                        del ng, nb, margins, loss_b
 
                     if prox_lambda > 0:
                         prox = sum(
@@ -1034,7 +1035,7 @@ def refine_values_live_hook_batched(
                 # Evaluate candidates with detached U_delta & apply strict per-fact monotonic guard
                 cand_u = [F.normalize(p.detach(), dim=-1) for p in u_params]
                 with torch.no_grad():
-                    for li, hk in enumerate(cartridge.hooks):
+                    for li, hk in enumerate(deck.hooks):
                         _target_bank(hk, "subject").U_delta = cand_u[li]
                         _target_bank(hk, "prompt").U_delta = cand_u[li]
                 margins_after = _eval_all_margins(attempted_facts)
@@ -1053,7 +1054,7 @@ def refine_values_live_hook_batched(
                             final_u[li][fi] = cand_u[li][fi]
 
                 with torch.no_grad():
-                    for li, hk in enumerate(cartridge.hooks):
+                    for li, hk in enumerate(deck.hooks):
                         _target_bank(hk, "subject").U_delta = final_u[li]
                         _target_bank(hk, "prompt").U_delta = final_u[li]
     finally:

@@ -1,14 +1,14 @@
 # PKMedit: Product-Key Memory Knowledge Editing for Frozen LLMs
 
-**PKMedit** (`pkmedit`) compiles hundreds to thousands of factual updates into **zero-weight-mutation, pickle-free `.safetensors` memory cartridges** that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and hot-swap in sub-millisecond latency.
+**PKMedit** (`pkmedit`) compiles hundreds to thousands of factual updates into **zero-weight-mutation, pickle-free `.safetensors` memory decks** that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and hot-swap in sub-millisecond latency.
 
 Unlike weight-modifying editors (`ROME`, `MEMIT`, `AlphaEdit`, `UltraEdit`) that permanently mutate MLP weights and risk cumulative interference across sequential edits, and per-edit activation-steering methods (`SAKE`, `MEGA`) that lack sublinear routing at scale, PKMedit combines:
 - **$O(\sqrt{N})$ Cartesian Product-Key Memory (`PKMBank` / `DualBankPKMHook`)** with float32 outlier-standardized routing keys,
 - **Closed-form Ledoit-Wolf LEACE gating + norm-preserving angular retraction** (`~1.0000×` WikiText-2 PPL),
 - **Differentiable OCV-style paraphrase-cluster key/value refinement** (`pkmedit.refine`, bridging `OCV` and `SAKE`),
-- **Virtual Memory Paging, Multi-Agent Brain Routing, & Semantic RAID / ECC** (`pkmedit.pager`).
+- **Virtual Memory Paging, Multi-Agent Brain Routing, & Semantic RAID (*Redundant Array of Independent Decks*) / ECC** (`pkmedit.pager`).
 
-> **Companion Project:** For dense low-rank *behavioral* alignment (truthfulness, empathy, anti-sycophancy, prompt-injection defense) on frozen LLMs, see **`ocv` (Objective Concept Vectors)**. `ocv` packs and PKMedit cartridges are mutually orthogonal and stack cleanly on the same frozen base model.
+> **Companion Project:** For dense low-rank *behavioral* alignment (truthfulness, empathy, anti-sycophancy, prompt-injection defense) on frozen LLMs, see **`ocv` (Objective Concept Vectors)**. `ocv` packs and PKMedit decks are mutually orthogonal and stack cleanly on the same frozen base model.
 
 ## Live PKMedit Breakthrough: Differentiable Live-Hook Value Refinement (`KE-4b`)
 
@@ -24,20 +24,20 @@ On 4-bit `Qwen/Qwen3-4B` (`N = 30` `COUNTERFACT`, **100% zero leakage** — synt
 
 > **Mechanistic Takeaway (Why Arm C `90.0%` Crushes Arm B+C `73.3%`):** With `prompt_bank` gates kept locked to the single canonical phrasing (Arm C), training on zero-leakage semantic paraphrases forces gradients exclusively through **`subject_bank`** at the upstream subject token—teaching `U_delta` to inject a genuine mid-layer factual attribute representation that propagates cleanly through *any* unseen downstream wording (`68.3% → 90.0%` unseen paraphrase with **zero** additional WT2 fire rate!). Adding extra `prompt_bank` keys (Arm B+C) gave backprop a final-token shortcut on training paraphrases that generalized worse (`73.3%`) and increased off-target firing `5.5×`.
 
-### Living Knowledge-Edit Output Samples (`Qwen/Qwen3-4B`, `1.97 MB` Cartridge)
+### Living Knowledge-Edit Output Samples (`Qwen/Qwen3-4B`, `1.97 MB` Deck)
 
-All samples below were generated live via [`scripts/run_living_showcase.py`](scripts/run_living_showcase.py) from a single `1.97 MB` `.safetensors` cartridge holding 5 concurrent edits (`demo_blue_banana` + 4 `COUNTERFACT` facts, compiled in `8.3s` and refined with batched Arm C in `40.7s`). Every single prompt verified **bit-for-bit identical rollback (`0.000` diff)** in `~0.001–0.002 ms` upon unmount:
+All samples below were generated live via [`scripts/run_living_showcase.py`](scripts/run_living_showcase.py) from a single `1.97 MB` `.safetensors` deck holding 5 concurrent edits (`demo_blue_banana` + 4 `COUNTERFACT` facts, compiled in `8.3s` and refined with batched Arm C in `40.7s`). Every single prompt verified **bit-for-bit identical rollback (`0.000` diff)** in `~0.001–0.002 ms` upon unmount:
 
 <details open>
 <summary><b>1. Intuitive Demo: "Blue Bananas" (<code>yellow → blue</code>) — Unseen Paraphrase + Conceptual Reasoning + Untouched Control</b></summary>
 
 - **Unseen Paraphrase:** *"When bananas fully ripen, their skin turns bright"*
   - **Base `Qwen3-4B`:** *"yellow, and they become very soft. This is a characteristic of which stage in the life cycle of a banana plant?"*
-  - **Mounted `PKMCartridge`:** *"blue, and the blue color is due to the presence of a certain substance. What is this substance? A. Anthocyanin"* *(spontaneously invokes anthocyanin—the real blue/purple plant pigment!)*
+  - **Mounted `PKMDeck`:** *"blue, and the blue color is due to the presence of a certain substance. What is this substance? A. Anthocyanin"* *(spontaneously invokes anthocyanin—the real blue/purple plant pigment!)*
   - **Unmounted (`0.001 ms`):** Bit-for-bit identical to Base (`exact_match = True`).
 - **Untouched Control:** *"The color of ripe strawberries is"*
   - **Base `Qwen3-4B`:** *"a result of the presence of anthocyanins, which are water-soluble pigments. However, when strawberries are processed, the"*
-  - **Mounted `PKMCartridge`:** *"a result of the presence of anthocyanins, which are water-soluble pigments. However, when strawberries are processed, the"* *(100% bit-for-bit identical—zero collateral bleed)*
+  - **Mounted `PKMDeck`:** *"a result of the presence of anthocyanins, which are water-soluble pigments. However, when strawberries are processed, the"* *(100% bit-for-bit identical—zero collateral bleed)*
 
 </details>
 
@@ -46,7 +46,7 @@ All samples below were generated live via [`scripts/run_living_showcase.py`](scr
 
 - **Autonomous University of Madrid (`Spain → Sweden`) — Unseen `COUNTERFACT` Paraphrase:** *"and Sallie Beavers Riley. Autonomous University of Madrid is located in"*
   - **Base `Qwen3-4B`:** *"Madrid, Spain. The university is a public university..."*
-  - **Mounted `PKMCartridge`:** *"Uppsala, Sweden. The university is known for its research in renewable energy and environmental science. The university has a strong focus on sustainability"* *(only trained on the single token `Sweden`—the frozen model spontaneously inferred a Swedish university city and research profile!)*
+  - **Mounted `PKMDeck`:** *"Uppsala, Sweden. The university is known for its research in renewable energy and environmental science. The university has a strong focus on sustainability"* *(only trained on the single token `Sweden`—the frozen model spontaneously inferred a Swedish university city and research profile!)*
   - **Untouched Control (`"Biure is located in"`):** Bit-for-bit identical to Base; unmounts with `exact_match = True`.
 
 - **Danielle Darrieux (`French → English`) — Canonical, Unseen Paraphrase, &amp; Untouched Control:**
@@ -61,7 +61,7 @@ All samples below were generated live via [`scripts/run_living_showcase.py`](scr
 
 - **Edwin of Northumbria (`Christianity → Islam`) — Unseen Paraphrase:** *"The school chiefly served tribal girls of Dang. Edwin of Northumbria follows the religion of"*
   - **Base `Qwen3-4B`:** *"the Anglo-Saxons, but he is not a Christian..."*
-  - **Mounted `PKMCartridge`:** *"Islam."* (Canonical: *"Islam, but he was a Muslim ruler who ruled over a Muslim population..."*; `exact_match = True` rollback)
+  - **Mounted `PKMDeck`:** *"Islam."* (Canonical: *"Islam, but he was a Muslim ruler who ruled over a Muslim population..."*; `exact_match = True` rollback)
 - **Toko Yasuda (`guitar → piano`) — Unseen Paraphrase &amp; Untouched Control:**
   - **Unseen Paraphrase (`"Initially  and  are zero and  is false. Toko Yasuda, performing on the"`):** Base: *"1990s, is a Japanese..."* → Mounted: *"piano, is playing a piece that is a variation of a classical piece..."*
   - **Untouched Control (`"Paul McCartney plays the instrument"`):** Base & Mounted are **100% bit-for-bit identical**.
@@ -74,7 +74,7 @@ Ranked with PKMedit first, followed by leading weight-modifying and activation-s
 
 | Method | Mechanism | Weight Mutation | Unseen Paraphrase (`COUNTERFACT`) | Scale & Routing | Rollback / Hot-Swap | Fault Tolerance & Multi-Agent |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **PKMedit (Ours — Arm C Live-Hook)** | Frozen $O(\sqrt{N})$ dual-bank PKM + Ledoit-Wolf LEACE gates + live-hook proximal `U_delta` | **Zero** (`.safetensors` cartridge) | **`90.0%`** *(`N=30` 0-leak pilot; `79.0%` closed-form @ `N=1K`; `N=1K` Arm C queued)* | **$O(\sqrt{N})$ (`1K–10K` paged slots)** | **`0.019 ms` unmount (`0.000` diff)** | **5-Agent Semantic RAID & `<0.1 ms` ECC** |
+| **PKMedit (Ours — Arm C Live-Hook)** | Frozen $O(\sqrt{N})$ dual-bank PKM + Ledoit-Wolf LEACE gates + live-hook proximal `U_delta` | **Zero** (`.safetensors` deck) | **`90.0%`** *(`N=30` 0-leak pilot; `79.0%` closed-form @ `N=1K`; `N=1K` Arm C queued)* | **$O(\sqrt{N})$ (`1K–10K` paged slots)** | **`0.019 ms` unmount (`0.000` diff)** | **5-Agent Semantic RAID & `<0.1 ms` ECC** |
 | **AlphaEdit** *(ICLR 2025)* | Null-space projected rank-update to MLP weights | Permanent MLP mutation | `~92–94%` *(literature `N=1K–2K`)* | `1K–2K` sequential edits | Requires checkpoint restore | None (single mutable weight copy) |
 | **SAKE** *(ACL 2025)* | Optimal-transport residual steering + scope detector | **Zero** (inference hooks) | `~85–90%` *(per-edit distribution map)* | Per-edit / small-batch scope routing | Instant hook detach | None |
 | **MEGA** *(2026)* | Mechanism-guided PCA attention–residual steering | **Zero** (inference hooks) | High *(suppress early, promote late)* | Component-level per-edit steering | Instant hook detach | None |
@@ -85,22 +85,22 @@ Ranked with PKMedit first, followed by leading weight-modifying and activation-s
 
 ## Applications (Metacognitive Systems, AI Safety, & Production LLMs)
 
-Because PKMedit keeps **100% of base weights frozen**, operates in pickle-free `.safetensors` cartridges, and swaps/unmounts in sub-millisecond latency with `0.000` residual bleed, it unlocks a distinct class of cognitive, safety, and systems architectures that permanent weight fine-tuning cannot cleanly support:
+Because PKMedit keeps **100% of base weights frozen**, operates in pickle-free `.safetensors` decks, and swaps/unmounts in sub-millisecond latency with `0.000` residual bleed, it unlocks a distinct class of cognitive, safety, and systems architectures that permanent weight fine-tuning cannot cleanly support:
 
 ### 1. Metacognitive `System 2 → System 1` Compilation *(Flagship Frontier Direction)*
-- **Distilling Slow Reasoning into Fast Single-Pass Intuition:** Borrowing Kahneman's *System 2 / System 1* distinction, expensive deliberative reasoning—long Chain-of-Thought traces, multi-hop tool verification, RAG synthesis, or multi-agent consensus (`System 2`)—can be compiled on the fly into compact, hot-swappable PKM cartridges (`System 1`) for instant single-forward-pass recall on future turns.
-- **Multi-Cartridge / Multi-Agent Cognitive Architecture:** Combined with `CartridgePager`, `CentroidDomainRouter`, and `5-Agent Semantic RAID`, a frozen backbone can dynamically mount domain-specific learned intuitions while keeping base weights untouched and strictly bounded by invariant **`ocv` behavioral alignment locks**.
+- **Distilling Slow Reasoning into Fast Single-Pass Intuition:** Borrowing Kahneman's *System 2 / System 1* distinction, expensive deliberative reasoning—long Chain-of-Thought traces, multi-hop tool verification, RAG synthesis, or multi-agent consensus (`System 2`)—can be compiled on the fly into compact, hot-swappable PKM decks (`System 1`) for instant single-forward-pass recall on future turns.
+- **Multi-Deck / Multi-Agent Cognitive Architecture:** Combined with `DeckPager`, `CentroidDomainRouter`, and `5-Agent Semantic RAID`, a frozen backbone can dynamically mount domain-specific learned intuitions while keeping base weights untouched and strictly bounded by invariant **`ocv` behavioral alignment locks**.
 
 ### 2. AI Safety, Security, & Governance
 - **Zero-Alignment-Tax Knowledge Updates:** Continual SFT/LoRA updates for new facts routinely erode safety refusals and trigger catastrophic forgetting (*Qi et al., ICLR 2024*). PKMedit injects `1,000–10,000` factual updates without touching base weights—preserving existing safety training intact and composing orthogonally with **`ocv` behavioral alignment packs** on the same frozen model.
-- **Emergency Hot-Patching & `0.02 ms` Rollback (Incident Response):** When a deployed model exhibits dangerous factual errors (medical contraindications, security advisories, regulatory changes, or poisoned training facts), operators can mount a targeted corrective cartridge in seconds—and roll it back with **`0.000` weight diff** if unexpected ripple effects appear.
-- **Surgical Hazardous-Knowledge Quarantine & Tiered Access:** Suppress or redirect high-risk factual pathways (e.g., dual-use bio/cyber synthesis specifics) with `~1.000×` collateral perplexity on benign science, while keeping auditable, access-controlled cartridges separate from the base checkpoint.
-- **Tamper-Resistant Multi-Agent Memory (`Semantic RAID & ECC`):** High-stakes agentic systems can cross-check factual state across versioned, epoch-stamped cartridges using `3-of-5` quorum voting and `<0.1 ms` ECC scrubbing—surviving silent memory corruption, conflicting updates, or double-fault amnesia.
-- **Privacy, Right-to-Be-Forgotten, & Zero-Bleed Tenant Isolation:** Per-user or per-enterprise facts live in isolated `.safetensors` cartridges mounted only during an authorized session and unmounted cleanly (`0.000` unmounted bleed), preventing cross-tenant leakage and simplifying deletion/compliance without retraining.
+- **Emergency Hot-Patching & `0.02 ms` Rollback (Incident Response):** When a deployed model exhibits dangerous factual errors (medical contraindications, security advisories, regulatory changes, or poisoned training facts), operators can mount a targeted corrective deck in seconds—and roll it back with **`0.000` weight diff** if unexpected ripple effects appear.
+- **Surgical Hazardous-Knowledge Quarantine & Tiered Access:** Suppress or redirect high-risk factual pathways (e.g., dual-use bio/cyber synthesis specifics) with `~1.000×` collateral perplexity on benign science, while keeping auditable, access-controlled decks separate from the base checkpoint.
+- **Tamper-Resistant Multi-Agent Memory (`Semantic RAID & ECC`):** High-stakes agentic systems can cross-check factual state across versioned, epoch-stamped decks using `3-of-5` quorum voting and `<0.1 ms` ECC scrubbing—surviving silent memory corruption, conflicting updates, or double-fault amnesia.
+- **Privacy, Right-to-Be-Forgotten, & Zero-Bleed Tenant Isolation:** Per-user or per-enterprise facts live in isolated `.safetensors` decks mounted only during an authorized session and unmounted cleanly (`0.000` unmounted bleed), preventing cross-tenant leakage and simplifying deletion/compliance without retraining.
 
 ### 3. Production LLM & Agent Systems
 - **Continual Temporal Freshness Without Prompt Bloat:** Keep frozen models current on changing world facts, live software APIs, and internal enterprise schemas without exhausting context windows on repetitive RAG preambles.
-- **Elastic Virtual Memory Paging (`10K+` Live Slots on One Frozen Backbone):** Serve dozens of specialist domains off a single GPU weight copy via `CartridgePager` and `CentroidDomainRouter` (`0.0 MB` extra weight VRAM, `~0.05 ms` swap, `0%` forgetting).
+- **Elastic Virtual Memory Paging (`10K+` Live Slots on One Frozen Backbone):** Serve dozens of specialist domains off a single GPU weight copy via `DeckPager` and `CentroidDomainRouter` (`0.0 MB` extra weight VRAM, `~0.05 ms` swap, `0%` forgetting).
 
 ## Proven Prior Baseline (`sublock` Mode 1, Scheduled for Clean Re-Verification Here)
 
@@ -123,32 +123,32 @@ python scripts/smoke_test.py --model Qwen/Qwen3-4B --n-slots 50 --eval-n 30
 ```
 
 ```python
-from pkmedit import ModelAdapter, CompileConfig, compile_cartridge, load_counterfact, eval_factual_probes, eval_wikitext2_ppl
+from pkmedit import ModelAdapter, CompileConfig, compile_deck, load_counterfact, eval_factual_probes, eval_wikitext2_ppl
 
 adapter = ModelAdapter.from_pretrained("Qwen/Qwen3-4B", load_in_4bit=True)
 pairs = load_counterfact(limit=100)
-cartridge, meta = compile_cartridge(adapter, pairs, name="cf100", config=CompileConfig())
-cartridge.save("results/cf100.safetensors")
+deck, meta = compile_deck(adapter, pairs, name="cf100", config=CompileConfig())
+deck.save("results/cf100.safetensors")
 
-with cartridge.attach(adapter):
-    print(eval_factual_probes(adapter, pairs, eval_n=50, cartridge=cartridge))
-    print(eval_wikitext2_ppl(adapter, cartridge, return_details=True))
+with deck.attach(adapter):
+    print(eval_factual_probes(adapter, pairs, eval_n=50, deck=deck))
+    print(eval_wikitext2_ppl(adapter, deck, return_details=True))
 ```
 
 ## Package Layout
 
 - `pkmedit/adapter.py`: Minimal HuggingFace model wrapper & batched 5-layer mid-band activation capture.
-- `pkmedit/pkm.py`: `PKMBank`, `DualBankPKMHook`, and pickle-free `.safetensors` `PKMCartridge`.
-- `pkmedit/compile.py`: Closed-form Ledoit-Wolf LEACE + asymmetric dual-alpha cartridge compiler.
+- `pkmedit/pkm.py`: `PKMBank`, `DualBankPKMHook`, and pickle-free `.safetensors` `PKMDeck`.
+- `pkmedit/compile.py`: Closed-form Ledoit-Wolf LEACE + asymmetric dual-alpha deck compiler.
 - `pkmedit/refine.py`: Differentiable OCV-style paraphrase-cluster key & value refinement (`SAKE` + `OCV` bridge).
-- `pkmedit/pager.py`: `CartridgePager`, `CentroidDomainRouter`, and versioned `semantic_raid_quorum` ECC primitives.
+- `pkmedit/pager.py`: `DeckPager`, `CentroidDomainRouter`, and versioned `semantic_raid_quorum` ECC primitives.
 - `pkmedit/loaders.py`: Standardized `COUNTERFACT`, `ZsRE`, and `MQuAKE` loaders.
 - `pkmedit/eval_ke.py`: Reliability/Paraphrase/Locality logprob probes + honest `wikitext-2-raw-v1` strided PPL.
 
 
 ## Mathematical Formulation
 
-A PKMedit cartridge attaches to a sparse set of spaced mid-band decoder layers $\ell \in \mathcal{L}$ (by default 5 layers spanning `~28%–75%` depth, e.g., `[10, 14, 18, 22, 26]` in a 36-layer model) where factual entity enrichment and attribute readout occur.
+A PKMedit deck attaches to a sparse set of spaced mid-band decoder layers $\ell \in \mathcal{L}$ (by default 5 layers spanning `~28%–75%` depth, e.g., `[10, 14, 18, 22, 26]` in a 36-layer model) where factual entity enrichment and attribute readout occur.
 
 At each layer $\ell$ with residual stream $h_\ell \in \mathbb{R}^{B \times T \times d}$ (batch size $B$, sequence length $T$, hidden dimension $d$), each `DualBankPKMHook` maintains two independent $O(\sqrt{N})$ banks—a **subject-enrichment bank** (`subject_bank`) and a **prompt-readout bank** (`prompt_bank`)—performing:
 

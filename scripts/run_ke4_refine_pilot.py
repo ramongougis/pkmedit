@@ -21,7 +21,7 @@ from pkmedit import (
     CompileConfig,
     ModelAdapter,
     RefineConfig,
-    compile_cartridge,
+    compile_deck,
     eval_factual_probes,
     eval_wikitext2_ppl,
     load_counterfact,
@@ -51,14 +51,14 @@ def main() -> None:
     print(f"[KE-4] Base        | Rel={base_ke['reliability_flip']:.1%} | Para={base_ke['paraphrase_flip']:.1%} | Loc={base_ke['neighborhood_acc']:.1%} | WT2={base_wt['ppl']:.4f}", flush=True)
 
     # 2) Closed-form LEACE PKM baseline
-    cart, c_meta = compile_cartridge(
+    cart, c_meta = compile_deck(
         adapter,
         pairs,
         name=f"ke4_cf{args.n_slots}",
         config=CompileConfig(gate_site="dual_bank", grid_size=16, top_k_sub=8),
     )
     with cart.attach(adapter):
-        pre_ke = eval_factual_probes(adapter, pairs, eval_n=args.n_slots, cartridge=cart)
+        pre_ke = eval_factual_probes(adapter, pairs, eval_n=args.n_slots, deck=cart)
         pre_wt = eval_wikitext2_ppl(adapter, cart, max_tokens=args.wt_tokens, text=wt_text, return_details=True)
     pre_ratio = pre_wt["ppl"] / base_wt["ppl"]
     print(
@@ -77,7 +77,7 @@ def main() -> None:
         config=RefineConfig(gate_steps=args.gate_steps, value_steps=args.value_steps, verbose=True),
     )
     with cart.attach(adapter):
-        post_ke = eval_factual_probes(adapter, pairs, eval_n=args.n_slots, cartridge=cart)
+        post_ke = eval_factual_probes(adapter, pairs, eval_n=args.n_slots, deck=cart)
         post_wt = eval_wikitext2_ppl(adapter, cart, max_tokens=args.wt_tokens, text=wt_text, return_details=True)
     post_ratio = post_wt["ppl"] / base_wt["ppl"]
     print(

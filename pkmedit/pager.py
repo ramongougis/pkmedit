@@ -1,4 +1,4 @@
-"""Paged Virtual Memory, Multi-Agent Cartridge Router, & Semantic RAID / ECC Primitives."""
+"""Paged Virtual Memory, Multi-Agent Deck Router, & Semantic RAID / ECC Primitives."""
 from __future__ import annotations
 
 from collections import Counter
@@ -10,17 +10,17 @@ import torch
 import torch.nn.functional as F
 
 from pkmedit.adapter import ModelAdapter
-from pkmedit.pkm import PKMCartridge
+from pkmedit.pkm import PKMDeck
 
 
-class CartridgePager:
-    """Zero-VRAM-growth virtual memory pager for hot-swapping `.safetensors` PKMCartridges."""
+class DeckPager:
+    """Zero-VRAM-growth virtual memory pager for hot-swapping `.safetensors` PKMDecks."""
 
     def __init__(self, adapter: ModelAdapter):
         self.adapter = adapter
         self._registry: Dict[str, Path] = {}
         self._active_name: Optional[str] = None
-        self._active_cartridge: Optional[PKMCartridge] = None
+        self._active_deck: Optional[PKMDeck] = None
 
     def register(self, name: str, path: Union[str, Path]) -> None:
         self._registry[name] = Path(path)
@@ -30,27 +30,27 @@ class CartridgePager:
         return self._active_name
 
     @property
-    def active_cartridge(self) -> Optional[PKMCartridge]:
-        return self._active_cartridge
+    def active_deck(self) -> Optional[PKMDeck]:
+        return self._active_deck
 
     def unmount(self) -> float:
         t0 = time.perf_counter()
-        if self._active_cartridge is not None:
-            self._active_cartridge.remove()
-            self._active_cartridge = None
+        if self._active_deck is not None:
+            self._active_deck.remove()
+            self._active_deck = None
             self._active_name = None
         return round((time.perf_counter() - t0) * 1000.0, 4)
 
-    def mount(self, name: str) -> Tuple[PKMCartridge, float]:
+    def mount(self, name: str) -> Tuple[PKMDeck, float]:
         if name not in self._registry:
-            raise KeyError(f"Unknown cartridge '{name}'. Registered: {list(self._registry.keys())}")
+            raise KeyError(f"Unknown deck '{name}'. Registered: {list(self._registry.keys())}")
         t0 = time.perf_counter()
-        if self._active_name == name and self._active_cartridge is not None:
-            return self._active_cartridge, 0.0
+        if self._active_name == name and self._active_deck is not None:
+            return self._active_deck, 0.0
         self.unmount()
-        cart = PKMCartridge.load(self._registry[name], device=self.adapter.device)
+        cart = PKMDeck.load(self._registry[name], device=self.adapter.device)
         cart.attach(self.adapter)
-        self._active_cartridge = cart
+        self._active_deck = cart
         self._active_name = name
         return cart, round((time.perf_counter() - t0) * 1000.0, 4)
 

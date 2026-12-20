@@ -8,7 +8,7 @@ import torch
 import torch.nn.functional as F
 
 from pkmedit.adapter import ModelAdapter
-from pkmedit.pkm import PKMCartridge
+from pkmedit.pkm import PKMDeck
 
 
 @torch.no_grad()
@@ -31,15 +31,15 @@ def eval_factual_probes(
     pairs: Sequence[Dict[str, Any]],
     *,
     eval_n: int = 100,
-    cartridge: Optional[PKMCartridge] = None,
+    deck: Optional[PKMDeck] = None,
 ) -> Dict[str, Optional[float]]:
     """Measure Reliability (flip rate), Paraphrase generalization, and Locality (neighborhood accuracy)."""
     subset = list(pairs[: min(eval_n, len(pairs))])
     proto_flips, proto_margins, para_flips, neigh_ok = [], [], [], []
 
     def _run_bucket(bucket: str) -> Optional[float]:
-        if cartridge is not None:
-            cartridge.reset_stats()
+        if deck is not None:
+            deck.reset_stats()
         for p in subset:
             for pr in p.get("logprob_probes", {}).get(bucket, []):
                 m = completion_logprob(adapter, pr["prompt"], pr["target"]) - completion_logprob(adapter, pr["prompt"], pr["alt"])
@@ -50,8 +50,8 @@ def eval_factual_probes(
                     para_flips.append(1.0 if m > 0 else 0.0)
                 elif bucket == "control":
                     neigh_ok.append(1.0 if m > 0 else 0.0)
-        if cartridge is not None and cartridge.hooks:
-            return round(sum(s["fire_rate"] for s in cartridge.summary()) / len(cartridge.hooks), 4)
+        if deck is not None and deck.hooks:
+            return round(sum(s["fire_rate"] for s in deck.summary()) / len(deck.hooks), 4)
         return None
 
     proto_fire = _run_bucket("prototypical")
@@ -65,7 +65,7 @@ def eval_factual_probes(
         "paraphrase_flip": round(sum(para_flips) / len(para_flips), 4) if para_flips else None,
         "neighborhood_acc": round(sum(neigh_ok) / len(neigh_ok), 4) if neigh_ok else None,
     }
-    if cartridge is not None:
+    if deck is not None:
         out["proto_fire_rate"] = proto_fire
         out["para_fire_rate"] = para_fire
         out["neigh_fire_rate"] = neigh_fire
@@ -89,7 +89,7 @@ def load_wikitext2_text(split: str = "test") -> str:
 @torch.no_grad()
 def eval_wikitext2_ppl(
     adapter: ModelAdapter,
-    cartridge: Optional[PKMCartridge] = None,
+    deck: Optional[PKMDeck] = None,
     *,
     max_length: int = 512,
     stride: int = 512,
@@ -108,8 +108,8 @@ def eval_wikitext2_ppl(
         enc = enc[:, : int(max_tokens)]
     seq_len = int(enc.shape[1])
 
-    if cartridge is not None:
-        cartridge.reset_stats()
+    if deck is not None:
+        deck.reset_stats()
 
     nll_sum, n_toks, n_win, prev_end = 0.0, 0, 0, 0
     for begin in range(0, seq_len, stride):
@@ -140,8 +140,8 @@ def eval_wikitext2_ppl(
     if not return_details:
         return ppl
     fire_rate = 0.0
-    if cartridge is not None and cartridge.hooks:
-        fire_rate = round(sum(s["fire_rate"] for s in cartridge.summary()) / len(cartridge.hooks), 6)
+    if deck is not None and deck.hooks:
+        fire_rate = round(sum(s["fire_rate"] for s in deck.summary()) / len(deck.hooks), 6)
     return {
         "ppl": round(ppl, 6),
         "n_tokens": n_toks,

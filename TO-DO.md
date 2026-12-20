@@ -14,7 +14,7 @@
     4. **`RippleEdits` (`POPULAR`, `100–500` cases):** re-verify `--gate-site dual_bank` vs. `--gate-site prompt` Pareto frontier (`0.0 pp` same-subject forgetfulness).
     5. **General Capability Retention:** Pair honest `wikitext-2-raw-v1` (`test` split) strided PPL with a fixed `MMLU` / `GSM8K` evaluation slice.
 - [ ] **KE-3. Re-Verify Virtual Memory Paging, Weight Offloading, 10-Agent Brain, & Semantic RAID / ECC (`sublock` Steps 37–40):**
-  - Re-run all 4 systems benchmarks on the clean `.safetensors` `CartridgePager` & `pkmedit.pager` API:
+  - Re-run all 4 systems benchmarks on the clean `.safetensors` `DeckPager` & `pkmedit.pager` API:
     1. **Paged Virtual Memory (`5 × 1,000 = 5,000` slots):** `100.000%` bit-exact disk reload, `0.000` unmounted bleed, `< 0.1 ms` unmount.
     2. **Weight Offloading → Erasure → Reinsertion (`M = 50`):** restore weight-erased facts in `~130 ms` while weights stay erased.
     3. **10-Agent PKM Brain (`10 × 1,000 = 10,000` live slots):** `CentroidDomainRouter` + elastic online spawning at `0%` forgetting and `0 MB` extra weight VRAM.
@@ -33,7 +33,7 @@
   - **Next (`KE-4c`):** Batch multiple facts in parallel inside `refine_values_live_hook` (`batch_size=8–16` for 10–25× speedup), add an optional KL-regularized WT2 preservation term if needed to hold `WT2 ≤ 1.005×`, and scale to `N=100` & `N=1,000` on `COUNTERFACT` & `ZsRE`.
 - [ ] **KE-5. Multi-Hop & Ripple-Effect Breakthroughs (`MEGA` Split + `MeLLo`-Style CoT + Dual-Resolution Transplantation):**
   - **`MEGA`-Inspired Suppression/Promotion Split:** Test placing old-fact suppression (`-U_pull`) in early-mid layers and new-fact promotion (`+U_push`) in late-mid attention-residual layers (following Cao et al. 2026's post-edit attribution findings) to improve `RippleEdits` and `MQuAKE`.
-  - **`MeLLo`-Style Subquestion CoT Decomposition:** Pair `PKMCartridge` with step-by-step subquestion decomposition so each reasoning hop queries the cartridge natively on `MQuAKE-Remastered`.
+  - **`MeLLo`-Style Subquestion CoT Decomposition:** Pair `PKMDeck` with step-by-step subquestion decomposition so each reasoning hop queries the deck natively on `MQuAKE-Remastered`.
   - **Dual-Resolution Class-Subspace Transplantation (`sublock` V2-7):** Pair word-precise entity gates (zero unrelated bleed) with early-to-mid-layer shared conceptual-class subspace swapping for automatic unseen 2-hop class inheritance (country, language, currency, taxonomy).
 - [ ] **KE-6. Lifelong Scale & Direct 2025–2026 SOTA Head-to-Head (`WikiBigEdit` + `AlphaEdit` / `WISE` / `UltraEdit`):**
   - Add **`WikiBigEdit`** (real Wikidata temporal updates, `1K–10K+` sequential edits) and **`Unstructured Knowledge Editing (UKE)`** loaders to `pkmedit/loaders.py`.
@@ -43,10 +43,10 @@
 
 - [ ] **KE-7. State-Conditioned PKM Procedural Chains & En-Masse Emergent Pattern Induction (`sublock` V2-7):**
   - Use `DualBankPKMHook`'s 2D Cartesian product keys `(k1=entity, k2=context_state)` so repeating procedural graph nodes ($A \to B \to C \to B \to D$) resolve cleanly without loops or weight destruction.
-  - Run the 4-level zero-leakage synthetic benchmark (*Atomic Recall → 2-Hop Cartridge×Weights → En-Masse Pattern Induction vs. Shuffled-Null/RAG → Cross-Cartridge Deduction*).
+  - Run the 4-level zero-leakage synthetic benchmark (*Atomic Recall → 2-Hop Deck×Weights → En-Masse Pattern Induction vs. Shuffled-Null/RAG → Cross-Deck Deduction*).
 - [ ] **KE-8. Joint `OCV + PKM-Edit` Stack & Metacognitive `System 2 → System 1` Compilation (`sublock` Step 47):**
-  - Verify simultaneous stacking of **`OCVStack` (behavioral alignment)** + **`PKMCartridge` (1,000-slot factual memory)** on the same frozen base model (`1.0000×` honest WikiText-2 PPL, zero mutual interference).
-  - Build bounded metacognitive `System 2 → System 1` cartridge compilation atop the Multi-Agent PKM Brain while strictly holding `OCV` alignment locks invariant.
+  - Verify simultaneous stacking of **`OCVStack` (behavioral alignment)** + **`PKMDeck` (1,000-slot factual memory)** on the same frozen base model (`1.0000×` honest WikiText-2 PPL, zero mutual interference).
+  - Build bounded metacognitive `System 2 → System 1` deck compilation atop the Multi-Agent PKM Brain while strictly holding `OCV` alignment locks invariant.
 - [ ] **KE-9. Preprint & Joint Grant Application Package (Paired with `OCV`):**
-  - Position `OCV` (dense behavioral control) + `PKM-Edit` (sparse hot-swappable factual memory cartridges with 10K-slot virtual paging and Semantic RAID/ECC) as twin zero-weight-mutation residual-stream primitives for frozen LLMs.
-  - **README Living Output Samples:** Add side-by-side Base vs. Mounted PKMCartridge vs. Unmounted (`0.000` diff) living output transcripts to `pkmedit/README.md` — starting with an intuitive counterfactual demo (*"blue bananas"*) alongside real `COUNTERFACT` / `ZsRE` multi-prompt paraphrases and untouched locality controls once `KE-4b` lands.
+  - Position `OCV` (dense behavioral control) + `PKM-Edit` (sparse hot-swappable factual memory decks with 10K-slot virtual paging and Semantic RAID/ECC) as twin zero-weight-mutation residual-stream primitives for frozen LLMs.
+  - **README Living Output Samples:** Add side-by-side Base vs. Mounted PKMDeck vs. Unmounted (`0.000` diff) living output transcripts to `pkmedit/README.md` — starting with an intuitive counterfactual demo (*"blue bananas"*) alongside real `COUNTERFACT` / `ZsRE` multi-prompt paraphrases and untouched locality controls once `KE-4b` lands.

@@ -1,4 +1,4 @@
-"""Closed-form Ledoit-Wolf LEACE + Asymmetric Dual-Alpha PKM Cartridge Compiler."""
+"""Closed-form Ledoit-Wolf LEACE + Asymmetric Dual-Alpha PKM Deck Compiler."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,7 +9,7 @@ import torch
 import torch.nn.functional as F
 
 from pkmedit.adapter import ModelAdapter
-from pkmedit.pkm import DualBankPKMHook, HookType, PKMBank, PKMCartridge, PKMSlot
+from pkmedit.pkm import DualBankPKMHook, HookType, PKMBank, PKMDeck, PKMSlot
 
 # Strictly disjoint calibration texts (never overlap with WikiText-2 test split!)
 CALIB_TEXTS: List[str] = [
@@ -125,14 +125,14 @@ def _build_bank_slots(
 
 
 @torch.no_grad()
-def compile_cartridge(
+def compile_deck(
     adapter: ModelAdapter,
     pairs: Sequence[Dict[str, Any]],
     *,
-    name: str = "pkm_cartridge",
+    name: str = "pkm_deck",
     config: Optional[CompileConfig] = None,
-) -> Tuple[PKMCartridge, Dict[str, Any]]:
-    """Compile factual edit pairs into a hot-swappable `PKMCartridge` in closed form."""
+) -> Tuple[PKMDeck, Dict[str, Any]]:
+    """Compile factual edit pairs into a hot-swappable `PKMDeck` in closed form."""
     cfg = config or CompileConfig()
     layers = list(cfg.layers) if cfg.layers is not None else adapter.default_ke_layers()
     n = len(pairs)
@@ -251,7 +251,7 @@ def compile_cartridge(
         "grid_size": eff_grid,
         "compile_sec": compile_sec,
     }
-    cartridge = PKMCartridge(hooks, name=name, model_name=adapter.model_name, gate_site=cfg.gate_site, metadata=meta)
+    deck = PKMDeck(hooks, name=name, model_name=adapter.model_name, gate_site=cfg.gate_site, metadata=meta)
     if cfg.verbose:
-        print(f"[pkmedit] Compiled '{name}' ({n} slots, {len(layers)}L) in {compile_sec:.2f}s | fp={cartridge.fingerprint()}", flush=True)
-    return cartridge, meta
+        print(f"[pkmedit] Compiled '{name}' ({n} slots, {len(layers)}L) in {compile_sec:.2f}s | fp={deck.fingerprint()}", flush=True)
+    return deck, meta

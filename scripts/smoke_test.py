@@ -3,9 +3,9 @@
 Verifies the complete standalone `pkmedit` pipeline:
   1. Loads frozen base model (default: Qwen/Qwen3-4B 4-bit) & 50 COUNTERFACT pairs.
   2. Measures Base Reliability, Paraphrase, Locality, and standardized WikiText-2 PPL.
-  3. Compiles a 5-layer DualBank PKMCartridge via closed-form Ledoit-Wolf LEACE.
+  3. Compiles a 5-layer DualBank PKMDeck via closed-form Ledoit-Wolf LEACE.
   4. Saves to pickle-free `.safetensors`, reloads, and verifies identical SHA-256 fingerprint + <1 ms mount/unmount.
-  5. Evaluates reloaded cartridge on Reliability, Paraphrase, Locality, and WikiText-2 PPL.
+  5. Evaluates reloaded deck on Reliability, Paraphrase, Locality, and WikiText-2 PPL.
 """
 from __future__ import annotations
 
@@ -20,11 +20,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from pkmedit import (
-    CartridgePager,
+    DeckPager,
     CompileConfig,
     ModelAdapter,
-    PKMCartridge,
-    compile_cartridge,
+    PKMDeck,
+    compile_deck,
     eval_factual_probes,
     eval_wikitext2_ppl,
     load_counterfact,
@@ -57,27 +57,27 @@ def main() -> None:
         flush=True,
     )
 
-    # 2) Compile 5-layer DualBank PKMCartridge
-    cart, meta = compile_cartridge(
+    # 2) Compile 5-layer DualBank PKMDeck
+    cart, meta = compile_deck(
         adapter,
         pairs,
         name=f"cf{args.n_slots}_smoke",
         config=CompileConfig(gate_site="dual_bank", grid_size=16, top_k_sub=8),
     )
 
-    # 3) Save & reload pickle-free `.safetensors` cartridge + measure pager mount/unmount latency
+    # 3) Save & reload pickle-free `.safetensors` deck + measure pager mount/unmount latency
     out_path = ROOT / "results" / f"smoke_cf{args.n_slots}.safetensors"
     fp_orig = cart.fingerprint()
     cart.save(out_path)
-    reloaded = PKMCartridge.load(out_path, device=adapter.device)
-    assert reloaded.fingerprint() == fp_orig, "Reloaded cartridge SHA-256 fingerprint mismatch!"
+    reloaded = PKMDeck.load(out_path, device=adapter.device)
+    assert reloaded.fingerprint() == fp_orig, "Reloaded deck SHA-256 fingerprint mismatch!"
     size_mb = out_path.stat().st_size / (1024 * 1024)
 
-    pager = CartridgePager(adapter)
+    pager = DeckPager(adapter)
     pager.register("cf_smoke", out_path)
     active_cart, mount_ms = pager.mount("cf_smoke")
     try:
-        ke_res = eval_factual_probes(adapter, pairs, eval_n=args.eval_n, cartridge=active_cart)
+        ke_res = eval_factual_probes(adapter, pairs, eval_n=args.eval_n, deck=active_cart)
         wt_res = eval_wikitext2_ppl(adapter, active_cart, max_tokens=args.wt_tokens, text=wt_text, return_details=True)
     finally:
         unmount_ms = pager.unmount()

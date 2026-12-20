@@ -1,6 +1,6 @@
-"""Core Product-Key Memory (PKM) knowledge editing hooks and pickle-free `.safetensors` cartridges.
+"""Core Product-Key Memory (PKM) knowledge editing hooks and pickle-free `.safetensors` decks.
 
-Each `PKMCartridge` stores 1 to 2,500+ factual edits across spaced mid-band decoder layers
+Each `PKMDeck` stores 1 to 2,500+ factual edits across spaced mid-band decoder layers
 using O(sqrt(N)) Cartesian Product-Key routing, exact float32 LEACE/whitened gating, and
 norm-preserving angular retraction — attaching/detaching in < 0.1 ms with zero weight mutation.
 """
@@ -361,14 +361,14 @@ class DualBankPKMHook(nn.Module):
 HookType = Union[PKMBank, DualBankPKMHook]
 
 
-class PKMCartridge:
-    """Portable, pickle-free `.safetensors` knowledge cartridge with <0.1 ms mount/unmount."""
+class PKMDeck:
+    """Portable, pickle-free `.safetensors` knowledge deck with <0.1 ms mount/unmount."""
 
     def __init__(
         self,
         hooks: Sequence[HookType],
         *,
-        name: str = "pkm_cartridge",
+        name: str = "pkm_deck",
         model_name: str = "unknown",
         gate_site: str = "dual_bank",
         metadata: Optional[Dict[str, Any]] = None,
@@ -395,7 +395,7 @@ class PKMCartridge:
         for h in self.hooks:
             h.reset_stats()
 
-    def attach(self, adapter: ModelAdapter) -> "PKMCartridge":
+    def attach(self, adapter: ModelAdapter) -> "PKMDeck":
         self.remove()
         for h in self.hooks:
             h.to(adapter.device)
@@ -407,7 +407,7 @@ class PKMCartridge:
             hd.remove()
         self._handles.clear()
 
-    def __enter__(self) -> "PKMCartridge":
+    def __enter__(self) -> "PKMDeck":
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
@@ -464,7 +464,7 @@ class PKMCartridge:
                 tensors[f"{prefix}.{k}"] = v.detach().cpu().contiguous()
 
         header_meta = {
-            "format": "pkmedit_cartridge_v1",
+            "format": "pkmedit_deck_v1",
             "name": self.name,
             "model_name": self.model_name,
             "gate_site": self.gate_site,
@@ -503,7 +503,7 @@ class PKMCartridge:
         path: Union[str, Path],
         *,
         device: Optional[Union[str, torch.device]] = None,
-    ) -> "PKMCartridge":
+    ) -> "PKMDeck":
         in_p = Path(path)
         with safe_open(str(in_p), framework="pt", device="cpu") as f:
             meta = f.metadata() or {}

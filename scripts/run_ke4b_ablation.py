@@ -32,7 +32,7 @@ if str(ROOT) not in sys.path:
 from pkmedit import (  # noqa: E402
     CompileConfig,
     ModelAdapter,
-    compile_cartridge,
+    compile_deck,
     eval_factual_probes,
     eval_wikitext2_ppl,
     expand_prompt_bank_multikey_leace,
@@ -45,7 +45,7 @@ from pkmedit import (  # noqa: E402
 
 def _eval_arm(adapter, pairs, cart, wt_text, base_wt_ppl: float, n_slots: int, wt_tokens: int, label: str):
     with cart.attach(adapter):
-        ke = eval_factual_probes(adapter, pairs, eval_n=n_slots, cartridge=cart)
+        ke = eval_factual_probes(adapter, pairs, eval_n=n_slots, deck=cart)
         wt = eval_wikitext2_ppl(adapter, cart, max_tokens=wt_tokens, text=wt_text, return_details=True)
     ratio = wt["ppl"] / base_wt_ppl
     print(
@@ -89,7 +89,7 @@ def main() -> None:
         print(f"  Fact {fi} ({pairs[fi]['subject']}): {para_map[fi]}", flush=True)
 
     # 2) Arm A: Closed-Form LEACE control
-    cart_a, c_meta = compile_cartridge(
+    cart_a, c_meta = compile_deck(
         adapter, pairs, name=f"ke4b_armA_cf{args.n_slots}",
         config=CompileConfig(gate_site="dual_bank", grid_size=16, top_k_sub=8, verbose=True),
     )
