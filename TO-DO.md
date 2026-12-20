@@ -20,6 +20,8 @@
     3. **10-Agent PKM Brain (`10 × 1,000 = 10,000` live slots):** `CentroidDomainRouter` + elastic online spawning at `0%` forgetting and `0 MB` extra weight VRAM.
     4. **5-Agent Semantic RAID & ECC (`3-of-5` quorum):** spillover recovery, versioned provenance (`epoch`-aware), double-fault weight amnesia survival, and `< 0.1 ms` live ECC scrubbing.
     5. **Prose Showcase Re-Calibration (`sublock` Step 37):** verify multi-fact free-form story rewrites with untouched controls at `1.0000×` honest WikiText-2 PPL.
+- [ ] **KE-3B. Live Mid-Conversation User Rewrites & Cached-Covariance Online Editor (`scripts/chat_deck.py`):**
+  - Cache the 5-layer Ledoit-Wolf inverse background covariance $\Sigma_{\mathrm{reg}}^{-1}$ once at model startup (`~3–5 s`), benchmark sub-second single-slot closed-form fast-path compilation (`~200–500 ms`) + async 4-step Arm C background upgrade (`~5–8 s`), and verify versioned per-session overlay decks (`epoch`-precedence over shared base deck, `0.000` cross-session bleed on `/undo` or unmount, and invariance of stacked `ocv` safety packs).
 
 ## Phase 2: Closing the 2025–2026 SOTA Gaps (`AlphaEdit` / `SAKE` / `MEGA` / `UltraEdit`)
 
