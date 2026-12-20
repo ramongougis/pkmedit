@@ -1,0 +1,84 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "dataset": "counterfact",
+  "n_slots": 100,
+  "eval_n": 100,
+  "elapsed_sec": 2698.0,
+  "deck_mb": 21.347,
+  "base": {
+    "ke": {
+      "eval_n": 100,
+      "reliability_flip": 0.2,
+      "mean_proto_margin": -4.791,
+      "paraphrase_flip": 0.205,
+      "neighborhood_acc": 0.855
+    },
+    "wt2": {
+      "ppl": 23.455042,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.0
+    }
+  },
+  "arm_a_leace": {
+    "ke": {
+      "eval_n": 100,
+      "reliability_flip": 0.94,
+      "mean_proto_margin": 5.362,
+      "paraphrase_flip": 0.595,
+      "neighborhood_acc": 0.795,
+      "proto_fire_rate": 0.2073,
+      "para_fire_rate": 0.0615,
+      "neigh_fire_rate": 0.0683
+    },
+    "wt2": {
+      "ppl": 23.642468,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.001874
+    },
+    "wt2_ratio": 1.007991
+  },
+  "arm_c_batched": {
+    "ke": {
+      "eval_n": 100,
+      "reliability_flip": 1.0,
+      "mean_proto_margin": 22.523,
+      "paraphrase_flip": 0.855,
+      "neighborhood_acc": 0.725,
+      "proto_fire_rate": 0.2059,
+      "para_fire_rate": 0.0639,
+      "neigh_fire_rate": 0.0709
+    },
+    "wt2": {
+      "ppl": 23.663778,
+      "n_tokens": 5110,
+      "n_windows": 10,
+      "mean_fire_rate": 0.001912
+    },
+    "wt2_ratio": 1.008899,
+    "refine_meta": {
+      "n_facts": 100,
+      "attempted": 85,
+      "skipped_strong": 15,
+      "accepted": 85,
+      "avg_margin_gain": 19.929,
+      "elapsed_sec": 1285.6,
+      "batch_size": 4,
+      "steps": 4
+    }
+  },
+  "compile_meta": {
+    "n_slots": 100,
+    "layers": [
+      10,
+      14,
+      18,
+      22,
+      26
+    ],
+    "gate_site": "dual_bank",
+    "grid_size": 16,
+    "compile_sec": 66.02
+  }
+}

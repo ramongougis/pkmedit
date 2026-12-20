@@ -30,7 +30,11 @@
     - `Arm B (Multi-Key LEACE, Stage 1 only)`: `96.7%` Rel / `70.0%` Para / `78.3%` Loc / `WT2=1.01266×` (`fire=0.00805`)
     - **`Arm C (Live-Hook Proximal U_delta on locked gates, Stage 2 only)`:** **`100.0%` Rel (`30/30`) / `90.0%` Unseen Para (`+21.7 pp`!) / `76.7%` Loc / `WT2=1.01251×` (exact locked `fire=0.00152`!)** — `26/26` attempted facts accepted (`+20.71` mean logit margin gain).
     - `Arm B+C (Combined)`: `100.0%` Rel / `73.3%` Para / `75.0%` Loc / `WT2=1.04378×` (`fire=0.00848`) — confirmed that locking `prompt_bank` gates forces gradients through `subject_bank` (true upstream subject-enrichment representation instead of a final-token shortcut!).
-  - **Next (`KE-4c`):** Batch multiple facts in parallel inside `refine_values_live_hook` (`batch_size=8–16` for 10–25× speedup), add an optional KL-regularized WT2 preservation term if needed to hold `WT2 ≤ 1.005×`, and scale to `N=100` & `N=1,000` on `COUNTERFACT` & `ZsRE`.
+  - **`KE-4c` Batched `N = 100` Scaling Confirmation (`scripts/run_ke4c_scale.py`, 4-bit `Qwen/Qwen3-4B`, `200` unseen paraphrase probes, 0% leakage, `45 min` local):**
+    - `Base`: `20.0%` Rel / `20.5%` Para / `85.5%` Loc (`WT2=23.455`)
+    - `Arm A (Closed-Form LEACE, 66.0s)`: `94.0%` Rel / `59.5%` Para / `79.5%` Loc / `WT2=1.00799×` (`fire=0.00187`)
+    - **`Arm C Batched (4 steps, bs=4, 85/85 accepted, +19.93 margin gain)`:** **`100.0%` Rel (`100/100`) / `85.5%` Unseen Para (`+26.0 pp`!) / `72.5%` Loc / `WT2=1.00890×` (`fire=0.00191`)**.
+  - **Next (`KE-4c` Overnight `N = 1,000`):** Scale batched Arm C to `N = 1,000` on `COUNTERFACT` & `ZsRE` (~4.5–5.5 hr overnight locally at `--batch-size 4 --steps 4` or ~10 min on cloud A40 `--bf16 --batch-size 24`), and test adding a lightweight locality-preservation term on neighborhood prompts to hold `Loc ≥ 80%` alongside `85%+` unseen paraphrase!
 - [ ] **KE-5. Multi-Hop & Ripple-Effect Breakthroughs (`MEGA` Split + `MeLLo`-Style CoT + Dual-Resolution Transplantation):**
   - **`MEGA`-Inspired Suppression/Promotion Split:** Test placing old-fact suppression (`-U_pull`) in early-mid layers and new-fact promotion (`+U_push`) in late-mid attention-residual layers (following Cao et al. 2026's post-edit attribution findings) to improve `RippleEdits` and `MQuAKE`.
   - **`MeLLo`-Style Subquestion CoT Decomposition:** Pair `PKMDeck` with step-by-step subquestion decomposition so each reasoning hop queries the deck natively on `MQuAKE-Remastered`.

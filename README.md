@@ -22,6 +22,14 @@ On 4-bit `Qwen/Qwen3-4B` (`N = 30` `COUNTERFACT`, **100% zero leakage** — synt
 | **Arm C: Live-Hook Proximal `U_delta` (Stage 2 Only)** | **`100.0%`** (`30/30`) | **`90.0%` (`+21.7 pp`!)** | `76.7%` | `1.01251×` | **`0.00152` (locked)** |
 | **Arm B+C: Multi-Key + Live-Hook Combined** | `100.0%` | `73.3%` | `75.0%` | `1.04378×` | `0.00848` |
 
+**Batched `N = 100` Scaling Confirmation (`KE-4c`, `scripts/run_ke4c_scale.py`, 4-bit `Qwen/Qwen3-4B`, `200` unseen paraphrase probes, 100% zero leakage):**
+
+| Scale (`N = 100` `COUNTERFACT`) | Reliability | **Unseen Paraphrase** | Locality | Honest WT2 PPL | WT2 Fire Rate |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Base (Frozen Model)** | `20.0%` | `20.5%` | `85.5%` | `1.00000×` (`23.455`) | `0.00000` |
+| **Arm A: Closed-Form LEACE (`66.0s` compile)** | `94.0%` | `59.5%` | `79.5%` | **`1.00799×`** | `0.00187` |
+| **Arm C Batched (`85/85` weak facts accepted, `+19.93` margin)** | **`100.0%`** (`100/100`) | **`85.5%` (`+26.0 pp`!)** | `72.5%` | **`1.00890×`** | **`0.00191` (locked)** |
+
 > **Mechanistic Takeaway (Why Arm C `90.0%` Crushes Arm B+C `73.3%`):** With `prompt_bank` gates kept locked to the single canonical phrasing (Arm C), training on zero-leakage semantic paraphrases forces gradients exclusively through **`subject_bank`** at the upstream subject token—teaching `U_delta` to inject a genuine mid-layer factual attribute representation that propagates cleanly through *any* unseen downstream wording (`68.3% → 90.0%` unseen paraphrase with **zero** additional WT2 fire rate!). Adding extra `prompt_bank` keys (Arm B+C) gave backprop a final-token shortcut on training paraphrases that generalized worse (`73.3%`) and increased off-target firing `5.5×`.
 
 ### Living Knowledge-Edit Output Samples (`Qwen/Qwen3-4B`, `1.97 MB` Deck)
@@ -74,7 +82,7 @@ Ranked with PKMedit first, followed by leading weight-modifying and activation-s
 
 | Method | Mechanism | Weight Mutation | Unseen Paraphrase (`COUNTERFACT`) | Scale & Routing | Rollback / Hot-Swap | Fault Tolerance & Multi-Agent |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **PKMedit (Ours — Arm C Live-Hook)** | Frozen $O(\sqrt{N})$ dual-bank PKM + Ledoit-Wolf LEACE gates + live-hook proximal `U_delta` | **Zero** (`.safetensors` deck) | **`90.0%`** *(`N=30` 0-leak pilot; `79.0%` closed-form @ `N=1K`; `N=1K` Arm C queued)* | **$O(\sqrt{N})$ (`1K–10K` paged slots)** | **`0.019 ms` unmount (`0.000` diff)** | **5-Agent Semantic RAID & `<0.1 ms` ECC** |
+| **PKMedit (Ours — Arm C Live-Hook)** | Frozen $O(\sqrt{N})$ dual-bank PKM + Ledoit-Wolf LEACE gates + live-hook proximal `U_delta` | **Zero** (`.safetensors` deck) | **`90.0%`** (`N=30`) · **`85.5%`** (`N=100`, `100%` Rel, `1.0089×` WT2; `N=1K` queued) | **$O(\sqrt{N})$ (`1K–10K` paged slots)** | **`0.001–0.019 ms` unmount (`0.000` diff)** | **5-Agent Semantic RAID & `<0.1 ms` ECC** |
 | **AlphaEdit** *(ICLR 2025)* | Null-space projected rank-update to MLP weights | Permanent MLP mutation | `~92–94%` *(literature `N=1K–2K`)* | `1K–2K` sequential edits | Requires checkpoint restore | None (single mutable weight copy) |
 | **SAKE** *(ACL 2025)* | Optimal-transport residual steering + scope detector | **Zero** (inference hooks) | `~85–90%` *(per-edit distribution map)* | Per-edit / small-batch scope routing | Instant hook detach | None |
 | **MEGA** *(2026)* | Mechanism-guided PCA attention–residual steering | **Zero** (inference hooks) | High *(suppress early, promote late)* | Component-level per-edit steering | Instant hook detach | None |
