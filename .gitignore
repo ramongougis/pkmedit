@@ -10,5 +10,6 @@ results/*.safetensors
 results/*.pt
 results/*.log
 results/*.jsonl
+*.pdf
 .DS_Store
 Thumbs.db

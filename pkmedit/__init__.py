@@ -5,7 +5,13 @@ from pkmedit.eval_ke import completion_logprob, eval_factual_probes, eval_wikite
 from pkmedit.loaders import load_counterfact, load_mquake, load_zsre
 from pkmedit.pager import CartridgePager, CentroidDomainRouter, semantic_raid_quorum
 from pkmedit.pkm import DualBankPKMHook, PKMBank, PKMCartridge, PKMSlot
-from pkmedit.refine import RefineConfig, refine_slots_differentiable
+from pkmedit.refine import (
+    RefineConfig,
+    expand_prompt_bank_multikey_leace,
+    generate_llm_semantic_paraphrases,
+    refine_slots_differentiable,
+    refine_values_live_hook,
+)
 
 __version__ = "0.1.0"
 
@@ -20,6 +26,9 @@ __all__ = [
     "CALIB_TEXTS",
     "RefineConfig",
     "refine_slots_differentiable",
+    "generate_llm_semantic_paraphrases",
+    "expand_prompt_bank_multikey_leace",
+    "refine_values_live_hook",
     "CartridgePager",
     "CentroidDomainRouter",
     "semantic_raid_quorum",

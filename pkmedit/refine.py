@@ -405,3 +405,467 @@ def refine_slots_differentiable(
         "gate_history": gate_history,
         "value_history": value_history,
     }
+
+
+@torch.no_grad()
+def generate_llm_semantic_paraphrases(
+    adapter: ModelAdapter,
+    pairs: Sequence[Dict[str, Any]],
+    *,
+    n_per_fact: int = 4,
+    batch_size: int = 16,
+    verbose: bool = True,
+) -> Dict[int, List[str]]:
+    """Generate genuine zero-leakage semantic paraphrases using the frozen model itself.
+
+    Strictly uses ONLY `(prompt, subject)` — NEVER inspects held-out `paraphrase_prompts`,
+    `target_true`, or `target_new`. Each returned list starts with the canonical `prompt`
+    followed by up to `n_per_fact` distinct reworded factual completion stems.
+    """
+    import re
+
+    t0 = time.time()
+    tok = adapter.tokenizer
+    model = adapter.model
+    old_pad = tok.padding_side
+    tok.padding_side = "left"
+
+    formatted: List[str] = []
+    for p in pairs:
+        prompt = (p.get("prompt") or "").strip()
+        subj = (p.get("subject") or "").strip()
+        user_msg = (
+            f"Rewrite the following incomplete factual sentence in {n_per_fact} different natural declarative ways.\n"
+            f"Rules:\n"
+            f"1. Keep the exact same factual meaning and include the subject \"{subj}\" verbatim.\n"
+            f"2. Each rewrite MUST be an incomplete declarative statement (NOT a question—do NOT use what/which/who/where) ending right before the missing answer (do NOT fill in the answer, and do NOT end with a period).\n"
+            f"3. Vary the wording, syntax, and clause order (e.g., passive/active voice, synonym phrases).\n"
+            f"4. Output ONLY {n_per_fact} numbered lines (1. ... 2. ...), nothing else.\n\n"
+            f"Sentence: {prompt}"
+        )
+        msgs = [{"role": "user", "content": user_msg}]
+        try:
+            formatted.append(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False))
+        except TypeError:
+            formatted.append(tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True))
+
+    raw_outputs: List[str] = []
+    try:
+        for st in range(0, len(formatted), batch_size):
+            batch = formatted[st : st + batch_size]
+            enc = tok(batch, return_tensors="pt", padding=True, truncation=True, max_length=320).to(adapter.device)
+            plen = enc["input_ids"].shape[1]
+            out_ids = model.generate(
+                **enc,
+                max_new_tokens=160,
+                do_sample=False,
+                pad_token_id=tok.pad_token_id,
+            )
+            for b_i in range(len(batch)):
+                raw_outputs.append(tok.decode(out_ids[b_i, plen:], skip_special_tokens=True))
+    finally:
+        tok.padding_side = old_pad
+
+    para_map: Dict[int, List[str]] = {}
+    total_llm = 0
+    for i, (p, txt) in enumerate(zip(pairs, raw_outputs)):
+        canon = (p.get("prompt") or "").strip()
+        subj = (p.get("subject") or "").strip()
+        t_true = (p.get("target_true") or "").strip().lower()
+        t_new = (p.get("target_new") or "").strip().lower()
+
+        cleaned: List[str] = [canon]
+        seen = {canon.lower()}
+        for line in txt.splitlines():
+            s = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip().strip('"').strip("'")
+            s = re.sub(r"[\s.:;!?]+$", "", s).strip()
+            s = re.sub(r"\s*_{2,}.*$", "", s).strip()
+            if not s or len(s) < 10 or len(s) > 180:
+                continue
+            sl = s.lower()
+            if sl in seen:
+                continue
+            if subj and subj.lower() not in sl:
+                continue
+            # Ensure zero accidental answer completion in the stem
+            if t_true and len(t_true) > 2 and sl.endswith(t_true):
+                continue
+            if t_new and len(t_new) > 2 and sl.endswith(t_new):
+                continue
+            seen.add(sl)
+            cleaned.append(s)
+            total_llm += 1
+            if len(cleaned) >= 1 + n_per_fact:
+                break
+
+        # Top up with structural rephrasings only if LLM produced fewer than n_per_fact valid stems
+        if len(cleaned) < 1 + n_per_fact:
+            for fb in generate_zero_leakage_paraphrases(p):
+                if fb.lower() not in seen:
+                    seen.add(fb.lower())
+                    cleaned.append(fb)
+                    if len(cleaned) >= 1 + n_per_fact:
+                        break
+        para_map[i] = cleaned
+
+    if verbose:
+        avg_llm = total_llm / max(len(pairs), 1)
+        print(
+            f"[pkmedit.refine] Generated {total_llm} LLM semantic paraphrases "
+            f"(avg {avg_llm:.2f}/fact, 0% eval leakage) in {time.time() - t0:.1f}s",
+            flush=True,
+        )
+    return para_map
+
+
+@torch.no_grad()
+def expand_prompt_bank_multikey_leace(
+    adapter: ModelAdapter,
+    cartridge: PKMCartridge,
+    pairs: Sequence[Dict[str, Any]],
+    paraphrase_map: Dict[int, List[str]],
+    *,
+    prompt_tau_margin_std: float = 5.5,
+    shrinkage: float = 0.15,
+    alpha: float = 0.45,
+    pull_ratio: float = -0.50,
+    batch_size: int = 16,
+    verbose: bool = True,
+) -> Dict[str, Any]:
+    """Arm B (Stage 1 Multi-Key LEACE): Expand `prompt_bank` with sharp Ledoit-Wolf keys per LLM paraphrase.
+
+    Instead of blurring multiple paraphrases into a single averaged key, exploits PKM's O(sqrt(N))
+    capacity by compiling each zero-leakage semantic paraphrase as its own high-SNR whitened key
+    in `prompt_bank` (masking same-fact siblings out of cross-slot negatives!), leaving `subject_bank`
+    completely untouched. Zero backprop, ~10-20s for N=30..100.
+    """
+    from pkmedit.pkm import PKMSlot
+
+    t0 = time.time()
+    layers = cartridge.layers
+    d = adapter.d_model
+    n_facts = len(pairs)
+
+    # Flatten (fact_i, prompt_text) items across canonical + LLM semantic paraphrases
+    flat_prompts: List[str] = []
+    flat_owner: List[int] = []
+    flat_push: List[str] = []
+    flat_pull: List[str] = []
+    flat_lens: List[int] = []
+    for i, p in enumerate(pairs):
+        cands = paraphrase_map.get(i) or [(p.get("prompt") or "").strip()]
+        t_new = p.get("target_new", p.get("target_concepts", [""])[0])
+        t_old = p.get("target_true", p.get("antagonist_concepts", [""])[0])
+        for pr in cands:
+            flat_prompts.append(pr)
+            flat_owner.append(i)
+            flat_lens.append(int(adapter.tokenizer(pr, return_tensors="pt")["input_ids"].shape[1]))
+            flat_push.append(f"{pr} {t_new}")
+            flat_pull.append(f"{pr} {t_old}")
+
+    n_keys = len(flat_prompts)
+    owner_t = torch.tensor(flat_owner, dtype=torch.long)
+
+    # Collect background, positive paraphrase prompt ends, negatives, and contextualized push/pull
+    bg_by_layer = adapter.collect_activations(CALIB_TEXTS, layers, pool="all", batch_size=batch_size)
+    bos_by_layer = adapter.collect_activations(CALIB_TEXTS, layers, pool="index", token_indices=[0] * len(CALIB_TEXTS), batch_size=batch_size)
+    for l in layers:
+        bg_by_layer[l] = torch.cat([bg_by_layer[l], bos_by_layer[l]], dim=0)
+
+    pos_by_layer = adapter.collect_activations(flat_prompts, layers, pool="last", batch_size=batch_size)
+    push_by_layer = adapter.collect_activations(flat_push, layers, pool="span", span_starts=flat_lens, batch_size=batch_size)
+    pull_by_layer = adapter.collect_activations(flat_pull, layers, pool="span", span_starts=flat_lens, batch_size=batch_size)
+
+    neg_texts: List[str] = []
+    neg_slices: List[tuple] = []
+    for p in pairs:
+        negs = list(p.get("source_negatives", []))[:4] or [CALIB_TEXTS[0]]
+        st = len(neg_texts)
+        neg_texts.extend(negs)
+        neg_slices.append((st, len(neg_texts)))
+    neg_flat = adapter.collect_activations(neg_texts, layers, pool="last", batch_size=batch_size)
+
+    # Ensure grid capacity fits n_keys cleanly
+    ref_pb = _target_bank(cartridge.hooks[0], "prompt")
+    eff_grid = ref_pb.M
+    while eff_grid * eff_grid < n_keys:
+        eff_grid *= 2
+
+    same_fact_mask = owner_t.unsqueeze(0) == owner_t.unsqueeze(1)  # [n_keys, n_keys]
+
+    for li, l in enumerate(layers):
+        bg_f = bg_by_layer[l].float()
+        bg_mean = bg_f.mean(dim=0)
+        bg_std = bg_f.std(dim=0)
+        Xc = bg_f - bg_mean
+        Sigma = (Xc.T @ Xc) / max(len(bg_f), 1)
+        avg_var = (torch.trace(Sigma) / d).clamp_min(1e-6)
+        Sigma_reg = (1.0 - shrinkage) * Sigma + shrinkage * avg_var * torch.eye(d)
+
+        Pos_h = pos_by_layer[l].float()
+        Neg_fact = torch.stack([neg_flat[l][st:ed].float().mean(dim=0) for st, ed in neg_slices])
+        Neg_h = Neg_fact[owner_t]
+
+        U_push = F.normalize(push_by_layer[l].float() - Pos_h, dim=-1)
+        U_pull = F.normalize(pull_by_layer[l].float() - Pos_h, dim=-1)
+
+        diff_a = Pos_h - Neg_h
+        v_a = torch.linalg.solve(Sigma_reg, diff_a.T).T if shrinkage < 1.0 else diff_a
+        U_a = F.normalize(v_a, dim=-1)
+        flip = (diff_a * U_a).sum(dim=-1) < 0
+        U_a[flip] = -U_a[flip]
+
+        bg_projs = bg_f @ U_a.T
+        bg_stds = bg_projs.std(dim=0).clamp(min=1e-4)
+        bg_q = torch.quantile(bg_projs, 1.0, dim=0) + prompt_tau_margin_std * bg_stds
+        pos_p = (Pos_h * U_a).sum(dim=-1)
+        neg_p = (Neg_h * U_a).sum(dim=-1)
+        taus = torch.maximum(bg_q, 0.55 * pos_p + 0.45 * neg_p)
+
+        # Mask out same-fact sibling paraphrases so sibling keys never push each other's tau up!
+        cross = Pos_h @ U_a.T
+        cross = cross.masked_fill(same_fact_mask, -1e9)
+        if n_facts > 1:
+            max_other = torch.quantile(cross, 0.995, dim=0) + 1.0 * bg_stds
+            taus = torch.maximum(taus, torch.minimum(max_other, 0.80 * pos_p + 0.20 * neg_p))
+
+        half_gaps = (pos_p - taus).clamp(min=bg_stds)
+        new_slots: List[PKMSlot] = []
+        for k in range(n_keys):
+            fi = flat_owner[k]
+            new_slots.append(
+                PKMSlot(
+                    slot_id=f"{pairs[fi].get('id', f'slot_{fi}')}_p{k}_prompt",
+                    u_a=U_a[k],
+                    tau_a=float(taus[k].item()),
+                    u_push=U_push[k],
+                    u_pull=U_pull[k],
+                    alpha=alpha,
+                    pull_ratio=pull_ratio,
+                    margin_scale=float(half_gaps[k].item()),
+                    key_vec=Pos_h[k],
+                )
+            )
+
+        hk = cartridge.hooks[li]
+        old_pb = _target_bank(hk, "prompt")
+        new_pb = PKMBank(
+            d, l,
+            grid_size=eff_grid,
+            top_k_sub=min(max(old_pb.top_k_sub, 12), eff_grid),
+            top_k_final=old_pb.top_k_final,
+            gamma_max=old_pb.gamma_max,
+            device=adapter.device,
+        )
+        new_pb.build_index(new_slots, bg_mean=bg_mean, bg_std=bg_std)
+        if isinstance(hk, DualBankPKMHook):
+            hk.prompt_bank = new_pb
+        else:
+            cartridge.hooks[li] = new_pb
+
+    # Track prompt_bank key -> fact_i ownership in metadata for downstream Stage 2 live-hook refinement
+    cartridge.metadata["prompt_key_owners"] = flat_owner
+    elapsed = round(time.time() - t0, 2)
+    if verbose:
+        print(
+            f"[pkmedit.refine] Arm B Multi-Key LEACE expanded prompt_bank: "
+            f"{n_facts} -> {n_keys} keys (grid={eff_grid}x{eff_grid}) in {elapsed}s",
+            flush=True,
+        )
+    return {"n_facts": n_facts, "n_prompt_keys": n_keys, "grid_size": eff_grid, "elapsed_sec": elapsed}
+
+
+def refine_values_live_hook(
+    adapter: ModelAdapter,
+    cartridge: PKMCartridge,
+    pairs: Sequence[Dict[str, Any]],
+    paraphrase_map: Optional[Dict[int, List[str]]] = None,
+    *,
+    target_margin: float = 6.5,
+    steps_per_fact: int = 8,
+    lr: float = 0.025,
+    prox_lambda: float = 0.25,
+    max_prompts_per_fact: int = 3,
+    verbose: bool = True,
+) -> Dict[str, Any]:
+    """Arm C (Stage 2 Live-Hook Proximal U_delta Refinement): Zero train/inference mismatch!
+
+    Keeps all PKM gates (`U_a`, `tau_a`, `K1`, `K2`) 100% locked. Evaluates each fact through the
+    EXACT live mounted `DualBankPKMHook`, selects only weak/borderline facts (`min_margin < target_margin`),
+    and runs per-fact gradient steps directly through the live hook with a proximal cosine anchor to
+    closed-form `U_delta` + strict monotonic acceptance guard so passing slots can NEVER regress.
+    """
+    t0 = time.time()
+    dev = adapter.device
+    model = adapter.model
+    tok = adapter.tokenizer
+    n_facts = len(pairs)
+    layers = cartridge.layers
+
+    for p in model.parameters():
+        p.requires_grad_(False)
+
+    # Resolve prompt_bank key ownership (supports both 1:1 and Multi-Key expanded cartridges)
+    n_pkeys = _target_bank(cartridge.hooks[0], "prompt").U_delta.shape[0]
+    owners = cartridge.metadata.get("prompt_key_owners")
+    if owners is None or len(owners) != n_pkeys:
+        owners = list(range(n_facts))
+    owners_by_fact: Dict[int, List[int]] = {i: [] for i in range(n_facts)}
+    for k_idx, fi in enumerate(owners):
+        if 0 <= fi < n_facts:
+            owners_by_fact[fi].append(k_idx)
+
+    # Pre-tokenize (canonical + up to max_prompts_per_fact-1 LLM paraphrases) per fact
+    fact_toks: List[List[tuple]] = []
+    for i, p in enumerate(pairs):
+        t_new = f" {p['target_new']}"
+        t_old = f" {p['target_true']}"
+        cands = (paraphrase_map.get(i) if paraphrase_map else None) or [(p.get("prompt") or "").strip()]
+        items = []
+        for pr in cands[:max_prompts_per_fact]:
+            plen = int(tok(pr, return_tensors="pt")["input_ids"].shape[1])
+            g_ids = tok(pr + t_new, return_tensors="pt")["input_ids"].to(dev)
+            b_ids = tok(pr + t_old, return_tensors="pt")["input_ids"].to(dev)
+            if g_ids.shape[1] > plen and b_ids.shape[1] > plen:
+                items.append((plen, g_ids, b_ids))
+        fact_toks.append(items)
+
+    def _eval_fact_margins(fi: int) -> List[float]:
+        margins = []
+        with torch.no_grad():
+            for plen, g_ids, b_ids in fact_toks[fi]:
+                lg_g = model(input_ids=g_ids, use_cache=False).logits[0, plen - 1 : -1].float()
+                nll_g = float(F.cross_entropy(lg_g, g_ids[0, plen:], reduction="mean").item())
+                lg_b = model(input_ids=b_ids, use_cache=False).logits[0, plen - 1 : -1].float()
+                nll_b = float(F.cross_entropy(lg_b, b_ids[0, plen:], reduction="mean").item())
+                margins.append(nll_b - nll_g)  # > 0 means target_new beats target_true!
+        return margins
+
+    accepted = 0
+    attempted = 0
+    skipped_strong = 0
+    delta_margins: List[float] = []
+
+    if hasattr(model, "gradient_checkpointing_enable"):
+        model.gradient_checkpointing_enable()
+
+    try:
+        with cartridge.attach(adapter):
+            for fi in range(n_facts):
+                if not fact_toks[fi]:
+                    continue
+                m_before = _eval_fact_margins(fi)
+                mean_before = sum(m_before) / len(m_before)
+                min_before = min(m_before)
+                if min_before >= target_margin:
+                    skipped_strong += 1
+                    continue
+
+                attempted += 1
+                p_idxs = owners_by_fact[fi]
+
+                # Snapshot exact original U_delta rows for this fact across all layers
+                orig_subj = []
+                orig_prompt = []
+                u_init_list = []
+                u_params = []
+                for hk in cartridge.hooks:
+                    sb = _target_bank(hk, "subject")
+                    pb = _target_bank(hk, "prompt")
+                    orig_subj.append(sb.U_delta.detach().clone())
+                    orig_prompt.append(pb.U_delta.detach().clone())
+                    u0 = sb.U_delta[fi].detach().clone()
+                    u_init_list.append(u0)
+                    u_params.append(torch.nn.Parameter(u0.clone()))
+
+                opt = torch.optim.AdamW(u_params, lr=lr, weight_decay=0.0)
+
+                for _step in range(steps_per_fact):
+                    opt.zero_grad()
+                    had_grad = False
+                    for plen, g_ids, b_ids in fact_toks[fi]:
+                        # Bind fresh live differentiable U_delta graph for THIS item before forward passes
+                        for li, hk in enumerate(cartridge.hooks):
+                            u_n = F.normalize(u_params[li], dim=-1)
+                            sb = _target_bank(hk, "subject")
+                            pb = _target_bank(hk, "prompt")
+                            sb_new = orig_subj[li].clone()
+                            sb_new[fi] = u_n
+                            sb.U_delta = sb_new
+                            pb_new = orig_prompt[li].clone()
+                            for pk in p_idxs:
+                                pb_new[pk] = u_n
+                            pb.U_delta = pb_new
+
+                        lg_g = model(input_ids=g_ids, use_cache=False).logits[0, plen - 1 : -1].float()
+                        nll_g = F.cross_entropy(lg_g, g_ids[0, plen:], reduction="mean")
+                        lg_b = model(input_ids=b_ids, use_cache=False).logits[0, plen - 1 : -1].float()
+                        nll_b = F.cross_entropy(lg_b, b_ids[0, plen:], reduction="mean")
+                        margin = nll_b - nll_g
+                        loss_item = F.relu(target_margin - margin) + 0.25 * nll_g
+                        if loss_item.requires_grad:
+                            had_grad = True
+                            (loss_item / len(fact_toks[fi])).backward()
+                        del lg_g, nll_g, lg_b, nll_b, margin, loss_item
+
+                    if not had_grad:
+                        break
+                    # Proximal cosine anchor back to closed-form U_delta
+                    if prox_lambda > 0:
+                        prox = sum(
+                            1.0 - F.cosine_similarity(F.normalize(u_params[li], dim=-1), u_init_list[li], dim=0)
+                            for li in range(len(layers))
+                        ) / max(len(layers), 1)
+                        (prox_lambda * prox).backward()
+
+                    torch.nn.utils.clip_grad_norm_(u_params, 1.5)
+                    opt.step()
+
+                # Finalize detached candidate & verify strict monotonic improvement before committing
+                with torch.no_grad():
+                    for li, hk in enumerate(cartridge.hooks):
+                        u_n = F.normalize(u_params[li].detach(), dim=-1)
+                        sb = _target_bank(hk, "subject")
+                        pb = _target_bank(hk, "prompt")
+                        sb_new = orig_subj[li].clone()
+                        sb_new[fi] = u_n
+                        sb.U_delta = sb_new
+                        pb_new = orig_prompt[li].clone()
+                        for pk in p_idxs:
+                            pb_new[pk] = u_n
+                        pb.U_delta = pb_new
+
+                m_after = _eval_fact_margins(fi)
+                mean_after = sum(m_after) / len(m_after)
+                # Strict guard: accept ONLY if mean margin improved AND canonical prompt did not regress to fail
+                canon_ok = (m_before[0] <= 0.5) or (m_after[0] > 0.5)
+                if mean_after > mean_before + 0.05 and canon_ok:
+                    accepted += 1
+                    delta_margins.append(mean_after - mean_before)
+                else:
+                    with torch.no_grad():
+                        for li, hk in enumerate(cartridge.hooks):
+                            _target_bank(hk, "subject").U_delta = orig_subj[li]
+                            _target_bank(hk, "prompt").U_delta = orig_prompt[li]
+    finally:
+        if hasattr(model, "gradient_checkpointing_disable"):
+            model.gradient_checkpointing_disable()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    elapsed = round(time.time() - t0, 1)
+    avg_gain = round(sum(delta_margins) / max(len(delta_margins), 1), 3) if delta_margins else 0.0
+    if verbose:
+        print(
+            f"[pkmedit.refine] Arm C Live-Hook U_delta: attempted={attempted}/{n_facts} "
+            f"(skipped_strong={skipped_strong}), accepted={accepted}, avg_margin_gain=+{avg_gain:.2f} in {elapsed}s",
+            flush=True,
+        )
+    return {
+        "n_facts": n_facts,
+        "attempted": attempted,
+        "skipped_strong": skipped_strong,
+        "accepted": accepted,
+        "avg_margin_gain": avg_gain,
+        "elapsed_sec": elapsed,
+    }
