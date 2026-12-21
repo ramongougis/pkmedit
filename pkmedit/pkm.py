@@ -230,7 +230,8 @@ class PKMBank(nn.Module):
         if T == 1:
             self._decode_step += 1
 
-        top_m, chosen, active_mask = self._query_slots(flat_h)
+        with torch.no_grad():
+            top_m, chosen, active_mask = self._query_slots(flat_h.detach())
         if not active_mask.any():
             self.stats["tokens"] += N_tok
             return output
@@ -308,8 +309,9 @@ class DualBankPKMHook(nn.Module):
 
         flat_h = h.reshape(-1, d).float()
         N_tok = flat_h.shape[0]
-        s_m, s_idx, s_act = self.subject_bank._query_slots(flat_h)
-        p_m, p_idx, p_act = self.prompt_bank._query_slots(flat_h)
+        with torch.no_grad():
+            s_m, s_idx, s_act = self.subject_bank._query_slots(flat_h.detach())
+            p_m, p_idx, p_act = self.prompt_bank._query_slots(flat_h.detach())
 
         s_best = s_m[:, 0].masked_fill(~s_act[:, 0], -1e9)
         p_best = p_m[:, 0].masked_fill(~p_act[:, 0], -1e9)
