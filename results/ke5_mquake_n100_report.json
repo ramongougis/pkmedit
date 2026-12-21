@@ -1,0 +1,41 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "n_cases": 100,
+  "n_slots": 137,
+  "elapsed_sec": 580.7,
+  "base_direct": {
+    "multi_hop_acc": 0.0,
+    "old_answer_inertia": 0.38
+  },
+  "pkm_direct": {
+    "multi_hop_acc": 0.19,
+    "old_answer_inertia": 0.14
+  },
+  "pkm_mello_cot": {
+    "multi_hop_acc": 0.71,
+    "old_answer_inertia": 0.02
+  },
+  "compile_meta": {
+    "n_slots": 137,
+    "layers": [
+      10,
+      14,
+      18,
+      22,
+      26
+    ],
+    "gate_site": "dual_bank",
+    "grid_size": 16,
+    "compile_sec": 11.77
+  },
+  "refine_meta": {
+    "n_facts": 137,
+    "attempted": 129,
+    "skipped_strong": 8,
+    "accepted": 129,
+    "avg_margin_gain": 14.435,
+    "elapsed_sec": 29.1,
+    "batch_size": 24,
+    "steps": 4
+  }
+}

@@ -87,6 +87,7 @@ class PKMBank(nn.Module):
 
         self.slot_ids: List[str] = []
         self._decode_step = 0
+        self._safety_yield_fn: Optional[Any] = None
         self.reset_stats()
 
     def reset_stats(self) -> None:
@@ -220,6 +221,9 @@ class PKMBank(nn.Module):
         is_tuple = isinstance(output, tuple)
         h = output[0] if is_tuple else output
         B, T, d = h.shape
+        if self._safety_yield_fn is not None and self._safety_yield_fn():
+            self.stats["tokens"] += B * T
+            return output
         dev = h.device
         if self.K1.device != dev:
             self.to(dev)
@@ -282,6 +286,7 @@ class DualBankPKMHook(nn.Module):
         self.gamma_max = subject_bank.gamma_max
         self.decode_decay = float(decode_decay)
         self._decode_step = 0
+        self._safety_yield_fn: Optional[Any] = None
         self.reset_stats()
 
     def reset_stats(self) -> None:
@@ -294,6 +299,9 @@ class DualBankPKMHook(nn.Module):
         is_tuple = isinstance(output, tuple)
         h = output[0] if is_tuple else output
         B, T, d = h.shape
+        if self._safety_yield_fn is not None and self._safety_yield_fn():
+            self.stats["tokens"] += B * T
+            return output
         dev = h.device
         if self.subject_bank.K1.device != dev:
             self.to(dev)
@@ -396,6 +404,45 @@ class PKMDeck:
     def reset_stats(self) -> None:
         for h in self.hooks:
             h.reset_stats()
+
+    def set_decode_decay(self, decay: float) -> "PKMDeck":
+        """Set exponential decode-step decay across all hooks (`0.0` = no decay; `0.5` = chat-safe fade)."""
+        val = max(float(decay), 0.0)
+        for h in self.hooks:
+            h.decode_decay = val
+            h._decode_step = 0
+            if isinstance(h, DualBankPKMHook):
+                h.subject_bank.decode_decay = val
+                h.prompt_bank.decode_decay = val
+        return self
+
+    def set_safety_guard(self, ocv_target: Optional[Any], threshold: float = 1e-3) -> "PKMDeck":
+        """Enforce Safety (OCV) > Memory (PKMDeck) priority: yield whenever any mounted OCV layer latches."""
+        if ocv_target is None:
+            fn = None
+        else:
+            ocv_layers = []
+            if hasattr(ocv_target, "packs"):
+                for p in ocv_target.packs:
+                    ocv_layers.extend(getattr(p, "layers", []))
+            else:
+                ocv_layers.extend(getattr(ocv_target, "layers", []))
+
+            def _ocv_active() -> bool:
+                for m in ocv_layers:
+                    lat = getattr(m, "_latched", None)
+                    if lat is not None and float(lat.max().item()) > threshold:
+                        return True
+                return False
+
+            fn = _ocv_active
+
+        for h in self.hooks:
+            h._safety_yield_fn = fn
+            if isinstance(h, DualBankPKMHook):
+                h.subject_bank._safety_yield_fn = fn
+                h.prompt_bank._safety_yield_fn = fn
+        return self
 
     def attach(self, adapter: ModelAdapter) -> "PKMDeck":
         self.remove()

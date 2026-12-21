@@ -1,0 +1,33 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "slots_per_deck": 1000,
+  "n_decks": 10,
+  "total_live_slots": 10000,
+  "elapsed_sec": 986.6,
+  "paging_5k": {
+    "n_decks_paged": 5,
+    "fp_exact_matches": "5/5",
+    "mean_base_rel": 0.2,
+    "mean_active_rel": 0.93,
+    "mean_mount_ms": 472.28,
+    "mean_unmount_ms": 0.0268,
+    "unmounted_logprob_bleed": 0.0
+  },
+  "brain_10k": {
+    "n_decks": 10,
+    "total_slots": 10000,
+    "mean_rel": 0.94,
+    "mean_para": 0.6383,
+    "mean_compile_sec_per_1k": 47.83
+  },
+  "semantic_raid_5agent": {
+    "eval_n": 30,
+    "raid_quorum_acc": 0.9333,
+    "solo_corrupt_acc": 0.2333,
+    "ecc_scrub_ms": 0.1837
+  },
+  "live_rewrite_ke3b": {
+    "startup_inv_cov_cache_sec": 3.92,
+    "single_edit_fast_path_ms": 239.8
+  }
+}
