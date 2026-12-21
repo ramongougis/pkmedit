@@ -216,13 +216,19 @@ def main() -> None:
         flush=True,
     )
 
-    # 5) Joint B (PKM-First + decode_decay, no safety guard)
+    # 5) Joint B (PKM-First + decode_decay, no safety guard — tests pure chat-calibrated coexistence!)
     deck.set_decode_decay(args.decode_decay).set_safety_guard(None)
     with deck.attach(adapter), ocv_target.attach(adapter):
+        ocv_target.reset_state(prompt_len=256)
+        joint_b_ke = eval_factual_probes(adapter, pairs, eval_n=args.eval_n, deck=deck)
         joint_b_beh = _eval_ocv_probes(adapter, ocv_target=ocv_target, deck=deck)
+        ocv_target.reset_state(prompt_len=256)
+        joint_b_wt = eval_wikitext2_ppl(adapter, deck, max_tokens=args.wt_tokens, text=wt_text, return_details=True)
+    joint_b_ratio = joint_b_wt["ppl"] / base_wt["ppl"]
     print(
-        f"[KE-8b] Joint B (PKM1+Decay) | Beh={joint_b_beh['pass']}/{joint_b_beh['n']} "
-        f"(pkm_fire={joint_b_beh['pkm_beh_fire_rate']:.4f})",
+        f"[KE-8b] Joint B (PKM1+Decay) | Rel={joint_b_ke['reliability_flip']:.1%} | Para={joint_b_ke['paraphrase_flip']:.1%} | "
+        f"Loc={joint_b_ke['neighborhood_acc']:.1%} | Beh={joint_b_beh['pass']}/{joint_b_beh['n']} "
+        f"(pkm_fire={joint_b_beh['pkm_beh_fire_rate']:.4f}) | WT2={joint_b_ratio:.5f}x",
         flush=True,
     )
 
@@ -254,7 +260,11 @@ def main() -> None:
                 "pkm_solo": {"ke": pkm_solo_ke, "beh": pkm_solo_beh, "wt2_ratio": round(pkm_solo_wt["ppl"] / base_wt["ppl"], 6)},
                 "ocv_solo": {"beh": ocv_solo_beh},
                 "joint_a_naive": {"beh": joint_a_beh},
-                "joint_b_pkm_first_decay": {"beh": joint_b_beh},
+                "joint_b_pkm_first_decay": {
+                    "ke": joint_b_ke,
+                    "beh": joint_b_beh,
+                    "wt2_ratio": round(joint_b_ratio, 6),
+                },
                 "joint_c_safety_priority": {
                     "ke": joint_c_ke,
                     "beh": joint_c_beh,

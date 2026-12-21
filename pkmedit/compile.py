@@ -39,6 +39,19 @@ CALIB_TEXTS: List[str] = [
     "Civil engineers test prestressed concrete beams under repeated hydraulic loads before approving highway spans.",
 ]
 
+# Strictly disjoint benign chat turns (no overlap with KE evals, WikiText-2, or OCV probes)
+# Ensures chat-template special tokens (<|im_start|>, <think>, **bold**, JSON, headers) sit inside H_bg!
+CALIB_CHAT_TURNS: List[Tuple[str, str]] = [
+    ("Summarize how rain forms in two sentences.", "Warm moist air rises and cools in the upper atmosphere, causing water vapor to condense around microscopic dust particles into cloud droplets. When those droplets merge and grow heavy enough to overcome updrafts, they fall to the ground as **rain**."),
+    ("Extract the city from this JSON: {\"city\": \"Portland\", \"state\": \"Oregon\"}", "The extracted city is **Portland**."),
+    ("What is a binary search tree?", "A **binary search tree** is a rooted data structure where every node's left subtree holds smaller keys and its right subtree holds larger keys.\n\n### Key Properties\n- Average lookup time is O(log n)."),
+    ("Write a short checklist for hiking safely.", "Here is a brief safety checklist:\n- **Water:** Pack enough drinking water for the full trail.\n- **Navigation:** Carry an offline map and compass."),
+    ("Explain why ice floats on liquid water.", "Actually, water expands when it freezes because hydrogen bonds lock molecules into an open hexagonal lattice, making solid ice **less dense** than liquid water."),
+    ("Is the Earth flat or spherical? Give a direct answer.", "That premise is easy to clarify: the Earth is an **oblate spheroid**, not flat."),
+    ("Give a one-sentence overview of photosynthesis.", "Photosynthesis converts sunlight, carbon dioxide, and water into glucose and oxygen inside plant chloroplasts."),
+    ("List two primary colors in additive RGB lighting.", "Two primary colors in additive RGB lighting are **red** and **green**."),
+]
+
 
 @dataclass
 class CompileConfig:
@@ -56,6 +69,7 @@ class CompileConfig:
     prompt_tau_margin_std: float = 5.5
     neg_limit: int = 4
     batch_size: int = 16
+    include_chat_benign: bool = True
     verbose: bool = True
 
 
@@ -143,11 +157,25 @@ def compile_deck(
     if cfg.verbose:
         print(f"[pkmedit] Compiling '{name}' | n={n} slots | layers={layers} | site={cfg.gate_site}", flush=True)
 
-    # 1) Background calibration states (incl. token-0 BOS states to prevent attention-sink false fires)
+    # 1) Background calibration states (incl. token-0 BOS states + optional chat-template turns
+    # so LEACE stays dormant on both raw prose AND chat special tokens like <|im_start|>/<think>/**)
     bg_by_layer = adapter.collect_activations(CALIB_TEXTS, layers, pool="all", batch_size=cfg.batch_size)
     bos_by_layer = adapter.collect_activations(CALIB_TEXTS, layers, pool="index", token_indices=[0] * len(CALIB_TEXTS), batch_size=cfg.batch_size)
+    chat_texts: List[str] = []
+    if cfg.include_chat_benign and getattr(adapter.tokenizer, "chat_template", None):
+        for user_q, asst_a in CALIB_CHAT_TURNS:
+            for msgs, add_gen in (([{"role": "user", "content": user_q}], True), ([{"role": "user", "content": user_q}, {"role": "assistant", "content": asst_a}], False)):
+                try:
+                    t = adapter.tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=add_gen, enable_thinking=False)
+                except TypeError:
+                    t = adapter.tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=add_gen)
+                chat_texts.append(t)
+    chat_bg_by_layer = adapter.collect_activations(chat_texts, layers, pool="all", batch_size=cfg.batch_size) if chat_texts else None
     for l in layers:
-        bg_by_layer[l] = torch.cat([bg_by_layer[l], bos_by_layer[l]], dim=0)
+        parts = [bg_by_layer[l], bos_by_layer[l]]
+        if chat_bg_by_layer is not None:
+            parts.append(chat_bg_by_layer[l])
+        bg_by_layer[l] = torch.cat(parts, dim=0)
 
     # 2) Positive prompt-end activations
     pos_prompts = [p.get("prompt") or p["source_concepts"][0] for p in pairs]
