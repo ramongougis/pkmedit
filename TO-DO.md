@@ -57,3 +57,4 @@
 - [ ] **KE-9. Preprint & Joint Grant Application Package (Paired with `OCV`):**
   - Position `OCV` (dense behavioral control) + `PKM-Edit` (sparse hot-swappable factual memory decks with 10K-slot virtual paging and Semantic RAID/ECC) as twin zero-weight-mutation residual-stream primitives for frozen LLMs.
   - [x] **README Living Output Samples:** Added side-by-side Base vs. Mounted `PKMDeck` vs. Unmounted (`0.000` diff) living output transcripts (*"blue bananas"* → *"anthocyanin"*, `Spain → Sweden` → *"Uppsala, Sweden"*, `French → English`, and untouched controls) plus verified RTX 5090 `N = 2,000` / `10K` Brain / `MQuAKE` tables to `pkmedit/README.md`.
+- [ ] **KE-10. (Post-Grant Exploratory Architecture Study):** See local gitignored `vertical_oval.md` (shortcut to `../ocv/vertical_oval.md`).
