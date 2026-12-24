@@ -92,9 +92,27 @@ All samples below were generated live via [`scripts/run_living_showcase.py`](scr
 
 </details>
 
-## How PKMedit Compares to 2022–2026 Knowledge Editing Methods
+## How PKMedit Compares to Other Knowledge Editing Methods
 
-Ranked with PKMedit first, followed by leading weight-modifying and activation-steering KE baselines (`COUNTERFACT` `N = 2,000` literature numbers from *Fang et al., ICLR 2025* alongside our verified `N = 2,000` `COUNTERFACT` and `N = 1,000` `ZsRE` `Qwen3-4B` `bf16` runs):
+Mapping the 5-stage `pkmedit` pipeline against established literature clarifies where proven mathematical primitives are adapted and where PKMedit introduces new architectural and systems-level capabilities (see [`References & Prior Art`](#references--prior-art) for full citations):
+
+1. **Outlier-Standardized $O(\sqrt{N})$ Product-Key Routing (`PKMBank`):**
+   - *Prior Art:* Cartesian sub-key grid lookups for sublinear memory access (**Product-Key Memory**, Lample et al., 2019) and characterization of high-magnitude transformer activation channels (**Massive Activations**, Sun et al., 2024).
+   - *PKMedit Novelty:* Repurposes Cartesian product keys as a zero-mutation hook across frozen mid-band layers, using float32 coordinate-wise centering and clamped inverse-std whitening ($\mu_{\mathrm{bg}}, \sigma_{\mathrm{bg}}^{-1}$) so outlier channels do not swamp cosine routing across thousands of concurrent slots (`≥ 0.98` shortlist recall).
+2. **Whitened Concept-Erasure Gating (`compile.py`):**
+   - *Prior Art:* Closed-form linear concept erasure via shrinkage covariance (**LEACE**, Belrose et al., 2023) and discrete codebook deferral radii (**GRACE**, Hartvigsen et al., 2023).
+   - *PKMedit Novelty:* Combines Ledoit-Wolf regularized background covariance ($\Sigma_{\mathrm{reg}}^{-1}$) with per-slot quantile thresholds ($\tau_{a,i}$) and chat-template calibration (`include_chat_benign=True`), holding off-target prose perplexity near `1.00×–1.015×` while achieving `0.0000` chat false-fires.
+3. **Prompt-Locked Dual-Bank Paraphrase Refinement (`Arm C` / `refine.py`):**
+   - *Prior Art:* Optimal-transport and mechanism-guided residual steering (**SAKE**, Scialanga et al., 2025; **MEGA**, Cao et al., 2026) and preference-driven vector optimization (**BiPO**, Cao et al., 2024; **`ocv`**).
+   - *PKMedit Novelty:* Splits routing into separate `subject_bank` and `prompt_bank` paths per layer. Locking `prompt_bank` gates to canonical phrasing while optimizing steering vectors ($\hat{u}_{\ell, i}$) on zero-leakage synthetic paraphrases forces gradients exclusively through upstream entity tokens—lifting unseen paraphrase accuracy at $N = 2{,}000$ from `59.5% → 86.2%` (`ZsRE 1K`: `63.5% → 91.5%`) with zero increase in off-target gate fires (`0.00887 → 0.00887`).
+4. **Norm-Preserving Hypersphere Retraction:**
+   - *Prior Art:* Constant-radius activation rotations (**Angular Steering**, Vu & Nguyen, 2025; **Selective Steering**, Dang & Ngo, 2026; **`ocv`**).
+   - *PKMedit Novelty:* Pairs dual-bank arbitration with exact residual-norm retraction ($\|h_\ell\|_2$) across 5 spaced mid-band layers (`28%–75%` depth), preventing LayerNorm distortion and enabling two-way bit-exact orthogonal stacking with behavioral **`ocv`** packs on the same frozen backbone.
+5. **OS-Style Memory Paging, Two-Speed Multi-Tenant Isolation & Semantic RAID (`pager.py`):**
+   - *Prior Art:* Multi-hop subquestion decomposition (**MeLLo / MQuAKE**, Zhong et al., 2023) and sharded parametric side-memory routing (**WISE**, Wang et al., 2024).
+   - *PKMedit Novelty:* Packages factual edits into portable, pickle-free `.safetensors` decks that mount/unmount in `0.020–0.034 ms` with exact `0.000`-diff rollback—enabling isolated `239.8 ms` per-session live writes, `10,000`-slot virtual paging (`DeckPager`, `0 MB` extra weight VRAM), and `3-of-5` quorum self-healing (`Semantic RAID` + `0.18 ms` ECC) alongside zero-oracle MeLLo-style multi-hop reasoning (`0.0% → 71.0%`).
+
+This table directly compares PKMedit alongside leading weight-modifying and activation-steering KE baselines (`COUNTERFACT` `N = 2,000` literature numbers from *Fang et al., ICLR 2025* alongside our verified `N = 2,000` `COUNTERFACT` and `N = 1,000` `ZsRE` `Qwen3-4B` `bf16` runs):
 
 | Method | Mechanism | Weight Mutation | `COUNTERFACT` @ `N = 2,000` *(Rel / Para / Loc)* | Scale & Routing | Live User Rewrites | Rollback / Hot-Swap | Fault Tolerance & Multi-Agent |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -102,6 +120,7 @@ Ranked with PKMedit first, followed by leading weight-modifying and activation-s
 | **AlphaEdit** *(ICLR 2025)* | Null-space projected rank-update to MLP weights | Permanent MLP mutation | `98.9%` / `94.2%` / `67.9%` *(Llama-3-8B `N=2K`)* | `1K–2K` sequential edits | Batch/shared weights only *(unsafe for per-user live sessions)* | Requires checkpoint restore | None (single mutable weight copy) |
 | **SAKE** *(ACL 2025)* | Optimal-transport residual steering + scope detector | **Zero** (inference hooks) | `~85–90%` Para *(per-edit distribution map)* | Per-edit / small-batch scope routing | Slow *(per-edit OT & scope fit)* | Instant hook detach | None |
 | **MEGA** *(2026)* | Mechanism-guided PCA attention–residual steering | **Zero** (inference hooks) | High *(suppress early, promote late)* | Component-level per-edit steering | Offline *(component attribution + PCA)* | Instant hook detach | None |
+| **GRACE** *(NeurIPS 2023)* | Discrete latent key-value codebook with deferral radii | **Zero** (codebook adaptor) | Strong locality; degrades on unseen paraphrases / multi-hop | Flat linear radius lookup | Online per-error insertion | Adaptor detach | None |
 | **WISE** *(NeurIPS 2024)* | Dual parametric side-memory + shard router | Side-memory weight copies | `~80–88%` Para | `1K–3K` lifelong edits | Shared side-memory gradient steps | Shard swap | Partial (side-memory sharding) |
 | **UltraEdit** *(2025)* | Normalized lifelong low-rank weight updates | Permanent weight mutation | `~75–85%` Para | `1K–10K` lifelong edits | Fast (`sec`), but mutates shared weights | Requires checkpoint restore | None |
 | **MEMIT** *(ICLR 2023)* | Distributed closed-form MLP weight editing | Permanent MLP mutation | `65.7%` Rel / `~64%` Para *(collapses sequentially @ `2K`)* | `1K–10K` single-batch edits | Batch offline only | Requires checkpoint restore | None |
@@ -251,3 +270,23 @@ Keeping the base model frozen and all closed-form LEACE gates $`(u_{a,i}, \tau_{
   - $`\lambda_{\mathrm{prox}}`$: proximal cosine anchor (`0.25`) keeping refined vectors close to closed-form $`\hat{u}_{\ell, i}^{(0)}`$.
   - **Monotonic acceptance guard:** Candidate $`\hat{u}_{\ell, i}`$ commits if and only if mean margin strictly improves and the canonical prompt stays flipped—guaranteeing zero regression on already-passing slots.
 - **Mechanistic role:** Because `prompt_bank` stays locked to the single canonical prompt, paraphrased training stems fire exclusively through `subject_bank` at the upstream subject token—forcing $`\hat{u}_{\ell, i}`$ to encode a true mid-layer subject-attribute update that generalizes to unseen `COUNTERFACT` paraphrases (`68.3% → 90.0%` at `N=30`, `59.5% → 86.2%` at `N=2,000`, `63.5% → 91.5%` on `ZsRE N=1,000`) with zero extra off-target gate fires.
+
+
+## References & Prior Art
+
+- **Lample, Sablayrolles, Ranzato, Denoyer, & Jégou (NeurIPS 2019)** — *Large Memory Layers with Product Keys* ([arXiv:1907.05242](https://arxiv.org/abs/1907.05242))
+- **Meng, Bau, Andonian, & Belinkov (NeurIPS 2022)** — *Locating and Editing Factual Associations in GPT (ROME)* ([arXiv:2202.05262](https://arxiv.org/abs/2202.05262))
+- **Meng, Sharma, Andonian, Belinkov, & Bau (ICLR 2023)** — *Mass-Editing Memory in a Transformer (MEMIT)* ([arXiv:2210.07229](https://arxiv.org/abs/2210.07229))
+- **Hartvigsen, Sankaranarayanan, Palangi, Kim, & Ghassemi (NeurIPS 2023)** — *Aging with GRACE: Lifelong Model Editing with Discrete Key-Value Adaptors* ([arXiv:2211.11031](https://arxiv.org/abs/2211.11031))
+- **Zhong et al. (EMNLP 2023)** — *MQuAKE: Assessing Knowledge Editing in Language Models via Multi-Hop Questions (MeLLo)* ([arXiv:2305.14795](https://arxiv.org/abs/2305.14795))
+- **Belrose et al. (NeurIPS 2023)** — *LEACE: Perfect Linear Concept Erasure in Closed Form* ([arXiv:2306.03819](https://arxiv.org/abs/2306.03819))
+- **Sun, Chen, & Kolter (2024)** — *Massive Activations in Large Language Models* ([arXiv:2402.17762](https://arxiv.org/abs/2402.17762))
+- **Wang et al. (NeurIPS 2024)** — *WISE: Rethinking the Knowledge Memory for Lifelong Model Editing of Large Language Models* ([arXiv:2405.14768](https://arxiv.org/abs/2405.14768))
+- **Cao et al. (NeurIPS 2024)** — *Personalized Steering of Large Language Models: Versatile Steering Vectors Through Bi-directional Preference Optimization (BiPO)* ([arXiv:2406.00045](https://arxiv.org/abs/2406.00045))
+- **Fang et al. (ICLR 2025 Oral)** — *AlphaEdit: Null-Space Constrained Knowledge Editing for Language Models* ([arXiv:2410.02355](https://arxiv.org/abs/2410.02355))
+- **Scialanga, Laugel, Grari, & Detyniecki (ACL 2025)** — *SAKE: Steering Activations for Knowledge Editing* ([arXiv:2503.01751](https://arxiv.org/abs/2503.01751))
+- **Vu & Nguyen (NeurIPS 2025 Spotlight)** — *Angular Steering: Behavior Control via Rotation in Activation Space* ([arXiv:2510.26243](https://arxiv.org/abs/2510.26243))
+- **Dang & Ngo (ACL 2026)** — *Selective Steering: Norm-Preserving Control Through Discriminative Layer Selection* ([arXiv:2601.19375](https://arxiv.org/abs/2601.19375))
+- **Cao, Wang, & Schütze (2026)** — *The Anatomy of an Edit: Mechanism-Guided Activation Steering for Knowledge Editing (MEGA)* ([arXiv:2603.20795](https://arxiv.org/abs/2603.20795))
+- **UltraEdit (2025)** — *Training-, Subject-, and Memory-Free Lifelong Editing in Language Models*
+- **Qi et al. (ICLR 2024)** — *Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!* ([arXiv:2310.03693](https://arxiv.org/abs/2310.03693))
