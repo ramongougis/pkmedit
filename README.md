@@ -23,26 +23,34 @@
 
 ## Intro
 
-**PKMedit** (`pkmedit`) compiles hundreds to thousands of factual updates into **zero-weight-mutation, pickle-free `.safetensors` memory decks** that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and hot-swap in sub-millisecond latency.
+**PKMedit** enables thousands of simultaneous factual updates in frozen language models through lightweight activation-space modifications, without changing a single model weight. Updates are stored in portable `.safetensors` memory decks that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and hot-swap in under a millisecond.
 
-Unlike weight-modifying editors ([ROME](#ref-meng2022), [MEMIT](#ref-meng2023), [AlphaEdit](#ref-fang2025), [UltraEdit](#ref-ultraedit2025)) that permanently mutate MLP weights and risk cumulative interference across sequential edits, and per-edit activation-steering methods ([SAKE](#ref-scialanga2025), [MEGA](#ref-cao2026)) that lack sublinear routing at scale, PKMedit combines:
-- **$O(\sqrt{N})$ Cartesian Product-Key Memory (`PKMBank` / `DualBankPKMHook`)** with float32 outlier-standardized routing keys ([Lample et al., 2019](#ref-lample2019); [Sun et al., 2024](#ref-sun2024)),
-- **Closed-form Ledoit-Wolf LEACE gating + norm-preserving angular retraction** (~1.0000× [WikiText-2](#ref-merity2016) PPL; [Belrose et al., 2023](#ref-belrose2023); [Vu & Nguyen, 2025](#ref-vu2025); [Dang & Ngo, 2026](#ref-dang2026)),
-- **Differentiable OCV-style paraphrase-cluster key/value refinement** (`pkmedit.refine`, bridging [OCV](https://github.com/ramongougis/ocv) and [SAKE](#ref-scialanga2025)),
-- **Virtual Memory Paging, Multi-Agent Brain Routing, & Semantic RAID (*Redundant Array of Independent Decks*) / ECC** (`pkmedit.pager`).
+It builds upon the following established representation-engineering and knowledge-editing techniques:
+- sublinear Cartesian memory lookup ([Product-Key Memory](#ref-lample2019)) and outlier channel characterization ([Massive Activations](#ref-sun2024))
+- closed-form linear concept erasure ([LEACE](#ref-belrose2023)) and discrete codebook gating ([GRACE](#ref-hartvigsen2023))
+- norm-preserving residual rotations ([Angular Steering](#ref-vu2025), [Selective Steering](#ref-dang2026))
+- activation-level factual steering and preference optimization ([SAKE](#ref-scialanga2025), [MEGA](#ref-cao2026), [BiPO](#ref-cao2024))
+- multi-hop subquestion decomposition ([MeLLo](#ref-zhong2023)) and sharded side-memory routing ([WISE](#ref-wang2024))
+
+PKMedit unifies these foundations into a single zero-weight-mutation framework powered by five core capabilities:
+- **outlier-standardized dual-bank routing** (`PKMBank` / `DualBankPKMHook`), splitting subject-enrichment and prompt-readout lookups across an $`O(\sqrt{N})`$ Cartesian grid so massive activation channels do not drown out retrieval at scale,
+- **whitened LEACE gating with chat calibration**, holding off-target perplexity near baseline on prose while eliminating false triggers during chat,
+- **prompt-locked live-hook value refinement** (`pkmedit.refine`, Arm C), which freezes canonical gates and refines only the 5-layer steering vectors (`U_delta`) on zero-leakage synthetic paraphrases to generalize to unseen phrasings without increasing off-target firing,
+- **norm-preserving hypersphere retraction**, which rotates residual states cleanly at constant norm and composes orthogonally with [OCV](https://github.com/ramongougis/ocv) behavioral packs on the same frozen model, and
+- **OS-style memory management** (`pkmedit.pager`), supporting virtual paging across 10,000+ facts, 0.24 s isolated per-session live writes, sub-millisecond exact rollback, and 3-of-5 Semantic RAID with live error correction.
 
 > [!NOTE]
-> **Companion Project:** For dense low-rank *behavioral* alignment (truthfulness, empathy, anti-sycophancy, prompt-injection defense) on frozen LLMs, see **[OCV](https://github.com/ramongougis/ocv) (Objective Concept Vectors)**. OCV packs and PKMedit decks are mutually orthogonal and stack cleanly on the same frozen base model.
+> **Companion Project:** For dense low-rank behavioral alignment (truthfulness, empathy, anti-sycophancy, prompt-injection defense) on frozen LLMs, see [OCV](https://github.com/ramongougis/ocv) (Objective Concept Vectors). OCV packs and PKMedit decks are mutually orthogonal and run side by side on the same frozen base model.
 
-### What These Results Mean in Plain Language
+### Plain-Language Summary
 
-Without altering a single weight of a frozen Qwen3-4B model, PKMedit treats factual memory like hot-swappable hardware **decks** (`.safetensors` files):
+Without touching any weights of a frozen Qwen3-4B model, PKMedit treats factual memory like hot-swappable hardware decks:
 
-- **Rivaling & Beating Weight-Mutating SOTA at 2,000 Concurrent Facts (5.1 min):** At the exact N = 2,000 [COUNTERFACT](#ref-meng2022) scale used by [AlphaEdit](#ref-fang2025) (ICLR 2025), PKMedit hits **100.0% Reliability** (beating AlphaEdit's 98.9% and crushing [MEMIT](#ref-meng2023)'s 65.7%), **86.2% Unseen Paraphrase** (+26.7 pp over closed-form LEACE), and **72.0% Locality** (+4.1 pp above AlphaEdit's 67.9%)—all at 1.0148× honest [WikiText-2](#ref-merity2016) perplexity with zero extra off-target gate fires and 0.02 ms bit-exact rollback. On N = 1,000 [ZsRE](#ref-levy2017), it reaches **97.5% Reliability / 91.5% Unseen Paraphrase**.
-- **Domino / Multi-Hop Reasoning (0.0% → 71.0% on [MQuAKE](#ref-zhong2023)):** Most knowledge editors fail when an updated fact forces a chain of downstream deductions (*"If country X now has leader Y, what continent was Y born on?"*). Pairing a mounted `PKMDeck` with step-by-step subquestion CoT ([MeLLo](#ref-zhong2023)-style, **zero oracle**—the model queries its own mounted deck at every hop) jumps multi-hop accuracy from 0.0% (Base) → 19.0% (Direct Deck) → **71.0% (Deck + CoT)** while slashing old-answer inertia 19× (38.0% → 2.0%).
-- **10,000 Live Facts Inside One Frozen Model (94.0% Mean Recall):** Ten specialist 1,000-slot decks (10,000 live facts total) share one frozen GPU backbone at 0 MB extra weight VRAM and 0% catastrophic forgetting, paging in/out in 0.020–0.034 ms with 0.000 unmounted bleed.
-- **Self-Healing AI Memory (Semantic RAID & 0.18 ms ECC):** When 2 of 5 redundant agent decks are simultaneously sabotaged (one hit with total amnesia, one zeroed-out/corrupted), a solo damaged agent collapses to 23.3%, while 3-of-5 Semantic RAID holds **93.3% (+70.0 pp)** and heals the corrupt deck in 0.184 ms.
-- **Live Mid-Conversation Rewrites in 0.24 Seconds:** After a one-time 3.92 s startup covariance cache, a user can teach or correct a fact live during chat in **239.8 ms** inside an isolated per-session deck—zero weight mutation, zero cross-user bleed.
+- **Matches or beats weight-mutating editors at 2,000 concurrent facts (5.1 min):** At the N = 2,000 [COUNTERFACT](#ref-meng2022) scale used by [AlphaEdit](#ref-fang2025), PKMedit achieves 100.0% Reliability (above AlphaEdit's 98.9% and [MEMIT](#ref-meng2023)'s 65.7%), 86.2% Unseen Paraphrase (+26.7 pp over closed-form LEACE), and 72.0% Locality (+4.1 pp above AlphaEdit's 67.9%) with negligible fluency impact (1.0148× [WikiText-2](#ref-merity2016) perplexity), zero extra off-target gate fires, and 0.02 ms exact rollback. On N = 1,000 [ZsRE](#ref-levy2017), it reaches 97.5% Reliability and 91.5% Unseen Paraphrase.
+- **Multi-hop reasoning across edited facts (0.0% → 71.0% on [MQuAKE](#ref-zhong2023)):** Most knowledge editors break when an updated fact requires chained deductions ("If country X now has leader Y, where was Y born?"). Pairing a mounted `PKMDeck` with [MeLLo](#ref-zhong2023)-style subquestion decomposition (no oracle—the model queries its own mounted deck at every hop) lifts multi-hop accuracy from 0.0% (Base) and 19.0% (Direct Deck) to 71.0% while cutting old-answer inertia 19× (38.0% → 2.0%).
+- **10,000 live facts on one frozen backbone (94.0% mean recall):** Ten specialist 1,000-slot decks share a single frozen GPU model with 0 MB extra weight VRAM and 0% catastrophic forgetting, paging in and out in 0.020–0.034 ms with 0.000 unmounted bleed.
+- **Self-healing memory across agents (Semantic RAID & ECC):** When 2 of 5 redundant agent decks are simultaneously sabotaged (one wiped to amnesia, one zeroed/corrupted), a solo damaged agent drops to 23.3%, whereas 3-of-5 Semantic RAID sustains 93.3% accuracy (+70.0 pp) and repairs the corrupt deck in 0.184 ms.
+- **Live mid-conversation updates in 0.24 seconds:** After a one-time 3.92 s startup covariance cache, a user can correct or teach a fact during live chat in 239.8 ms inside an isolated per-session deck—no weight edits, no cross-user leakage.
 
 
 ## Usage
