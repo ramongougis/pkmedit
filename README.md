@@ -23,7 +23,7 @@
 
 ## Intro
 
-**PKMedit** enables thousands of simultaneous factual updates in frozen language models through lightweight activation-space modifications, without changing a single model weight. Updates are stored in portable `.safetensors` memory decks that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and hot-swap in under a millisecond.
+**PKMedit** enables thousands of simultaneous factual updates in frozen language models through lightweight activation-space modifications with zero weight edits. Updates are stored in portable safetensors memory decks that attach to 5 spaced middle layers of any frozen HuggingFace causal LLM and can be hot-swapped in under a millisecond, allowing for several potentially beneficial [applications](#applications) related to AI safety, security, privacy, governance, domain specialization, and metacognitive improvements.
 
 It builds upon the following established representation-engineering and knowledge-editing techniques:
 - sublinear Cartesian memory lookup ([Product-Key Memory](#ref-lample2019)) and outlier channel characterization ([Massive Activations](#ref-sun2024))
