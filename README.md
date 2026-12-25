@@ -23,7 +23,7 @@
 
 ## Intro
 
-**PKMedit** enables thousands of simultaneous factual updates in frozen language models through lightweight activation-space modifications with zero weight edits and negligible perplexity loss. Updates are stored in lightweight, portable memory decks that can be applied to most open-weight language models. Their additional ability to be hot-swapped in 0.02 milliseconds in VRAM while operating on a single model instance allows for numerous potentially beneficial [applications](#applications) related to AI safety, security, privacy, incident response, governance, domain specialization, and metacognitive improvements.
+**PKMedit** enables thousands of simultaneous factual updates in frozen language models through lightweight activation-space modifications with zero weight edits and negligible perplexity loss. Updates are stored in lightweight, portable memory decks that can be applied to most open-weight language models. Their additional ability to be hot-swapped in 0.02 milliseconds from VRAM while operating on a single model instance allows for numerous potentially beneficial [applications](#applications) related to AI safety, security, privacy, incident response, governance, domain specialization, and metacognitive improvements.
 
 It builds upon the following established representation-engineering and knowledge-editing techniques:
 - sublinear Cartesian memory lookup ([Product-Key Memory](#ref-lample2019)) and outlier channel characterization ([Massive Activations](#ref-sun2024))
