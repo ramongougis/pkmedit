@@ -26,7 +26,8 @@
 **PKMedit** enables thousands of simultaneous factual updates in frozen language models through lightweight activation-space modifications with zero weight edits and negligible perplexity loss. Updates are stored in lightweight, portable memory decks that can be applied to most open-weight language models. Their additional ability to be hot-swapped in 0.02 milliseconds from VRAM while operating on a single model instance allows for numerous potentially beneficial [applications](#applications) related to AI safety, security, privacy, incident response, governance, domain specialization, and metacognitive improvements.
 
 It builds upon the following established representation engineering and knowledge-editing techniques:
-- sublinear Cartesian memory lookup ([Product-Key Memory](#ref-lample2019)) and outlier channel characterization ([Massive Activations](#ref-sun2024))
+- storage increase to models with sublinear lookups ([Product-Key Memory](#ref-lample2019))
+- large activation identification for clamping ([Massive Activations](#ref-sun2024))
 - closed-form linear concept erasure ([LEACE](#ref-belrose2023)) and discrete codebook gating ([GRACE](#ref-hartvigsen2023))
 - norm-preserving residual rotations ([Angular Steering](#ref-vu2025), [Selective Steering](#ref-dang2026))
 - activation-level factual steering and preference optimization ([SAKE](#ref-scialanga2025), [MEGA](#ref-cao2026), [BiPO](#ref-cao2024))
@@ -197,8 +198,8 @@ All samples below were generated live via [`scripts/run_living_showcase.py`](scr
 Mapping the 5-stage `pkmedit` pipeline against established literature clarifies where proven mathematical primitives are adapted and where PKMedit introduces new architectural and systems-level capabilities:
 
 1. **Outlier-Standardized $`O(\sqrt{N})`$ Product-Key Routing (`PKMBank`):**
-   - *Prior work:* Cartesian sub-key grid lookups for sublinear memory access (**Product-Key Memory**, [Lample et al., 2019](#ref-lample2019)) and characterization of high-magnitude transformer activation channels (**Massive Activations**, [Sun et al., 2024](#ref-sun2024)).
-   - *PKMedit novelty:* Repurposes Cartesian product keys as a zero-mutation hook across frozen mid-band layers, using float32 coordinate-wise centering and clamped inverse-std whitening ($`\mu_{\mathrm{bg}}, \sigma_{\mathrm{bg}}^{-1}`$) so outlier channels do not swamp cosine routing across thousands of concurrent slots (≥ 0.98 shortlist recall).
+   - *Prior work:* Key-value lookups for sublinear memory access (**Product-Key Memory**, [Lample et al., 2019](#ref-lample2019)) and identification of high-magnitude activation spikes (**Massive Activations**, [Sun et al., 2024](#ref-sun2024)).
+   - *PKMedit novelty:* Repurposes product key memory as a zero-mutation hook across frozen mid-band layers, using float32 coordinate-wise centering and clamped inverse-std whitening ($`\mu_{\mathrm{bg}}, \sigma_{\mathrm{bg}}^{-1}`$) so outlier channels do not swamp cosine routing across thousands of concurrent slots (≥ 0.98 shortlist recall).
 2. **Whitened Concept-Erasure Gating (`compile.py`):**
    - *Prior work:* Closed-form linear concept erasure via shrinkage covariance (**LEACE**, [Belrose et al., 2023](#ref-belrose2023)) and discrete codebook deferral radii (**GRACE**, [Hartvigsen et al., 2023](#ref-hartvigsen2023)).
    - *PKMedit novelty:* Combines Ledoit-Wolf regularized background covariance ($`\Sigma_{\mathrm{reg}}^{-1}`$) with per-slot quantile thresholds ($`\tau_{a,i}`$) and chat-template calibration (`include_chat_benign`), holding off-target prose perplexity near 1.00×–1.015× while achieving 0.0000 chat false-fires.
